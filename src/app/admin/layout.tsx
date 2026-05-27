@@ -7,8 +7,8 @@ import {
   ShieldCheck,
   Users,
 } from 'lucide-react'
-import { createClient } from '@/utils/supabase/server'
-import ConfirmSignOutButton from '@/components/ConfirmSignOutButton'
+import { createClient } from '@/lib/supabase/server'
+import ConfirmSignOutButton from '@/components/layout/ConfirmSignOutButton'
 
 export default async function AdminLayout({
   children,

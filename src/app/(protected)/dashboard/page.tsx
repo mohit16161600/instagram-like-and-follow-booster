@@ -1,4 +1,4 @@
-import { createClient } from '@/utils/supabase/server'
+import { createClient } from '@/lib/supabase/server'
 import Link from 'next/link'
 import { ArrowRight, Coins, ListTodo, PlusCircle, TrendingUp, UserCircle2 } from 'lucide-react'
 
@@ -10,7 +10,11 @@ export default async function DashboardPage() {
 
   const [{ data: profile }, { count: activeTaskCount }, { count: completedTaskCount }] = await Promise.all([
     user
-      ? supabase.from('users').select('points, instagram_username').eq('id', user.id).single()
+      ? supabase
+          .from('users')
+          .select('points, instagram_username, instagram_ig_user_id, instagram_connected_at')
+          .eq('id', user.id)
+          .single()
       : Promise.resolve({ data: null }),
     user
       ? supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'active')
@@ -88,10 +92,10 @@ export default async function DashboardPage() {
             <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
               <p className="text-sm font-semibold text-slate-950">Keep your profile ready</p>
               <p className="mt-2 text-sm leading-6 text-slate-600">
-                Update your Instagram username and profile link so your requests remain easy for others to complete.
+                Connect Instagram on your profile for API-verified tasks. Manual username alone is not enough to earn or create tasks.
               </p>
               <Link href="/profile" className="mt-4 inline-flex items-center text-sm font-medium text-sky-700 hover:text-sky-800">
-                Edit profile
+                {profile?.instagram_ig_user_id ? 'Manage Instagram connection' : 'Connect Instagram'}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </div>
@@ -110,8 +114,19 @@ export default async function DashboardPage() {
           </div>
           <div className="mt-6 space-y-4">
             <div className="rounded-3xl bg-slate-950 p-5 text-white">
-              <p className="text-xs font-medium uppercase tracking-[0.22em] text-sky-200">Instagram username</p>
-              <p className="mt-2 text-2xl font-semibold">{profile?.instagram_username ? `@${profile.instagram_username}` : 'Not added yet'}</p>
+              <p className="text-xs font-medium uppercase tracking-[0.22em] text-sky-200">Instagram</p>
+              <p className="mt-2 text-2xl font-semibold">
+                {profile?.instagram_ig_user_id
+                  ? `@${profile.instagram_username ?? 'connected'}`
+                  : profile?.instagram_username
+                    ? `@${profile.instagram_username} (not API-connected)`
+                    : 'Not connected'}
+              </p>
+              {profile?.instagram_connected_at && (
+                <p className="mt-2 text-xs text-slate-400">
+                  API connected {new Date(profile.instagram_connected_at).toLocaleDateString()}
+                </p>
+              )}
             </div>
             <div className="rounded-3xl border border-slate-200 bg-white p-5">
               <div className="flex items-center gap-3">

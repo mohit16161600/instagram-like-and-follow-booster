@@ -2,8 +2,10 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { createTask } from './actions'
-import { AlertCircle, Link as LinkIcon } from 'lucide-react'
+import { createTask } from '@/lib/actions/tasks'
+import { AlertCircle, Instagram, Link as LinkIcon } from 'lucide-react'
+import Link from 'next/link'
+import { ROUTES } from '@/lib/constants/routes'
 
 export default function CreateTaskPage() {
   const router = useRouter()
@@ -34,6 +36,21 @@ export default function CreateTaskPage() {
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
           Build a new request with clearer input fields and more readable instructions so users know exactly what to do.
         </p>
+      </div>
+
+      <div className="rounded-2xl border border-violet-200 bg-violet-50 px-5 py-4 text-sm text-violet-950">
+        <div className="flex items-start gap-3">
+          <Instagram className="mt-0.5 h-5 w-5 shrink-0" />
+          <div>
+            <p className="font-semibold">Instagram API connection required</p>
+            <p className="mt-1 leading-6 text-violet-900">
+              Connect a Business/Creator account in Profile before creating tasks. Like tasks must use posts from your connected account.
+            </p>
+            <Link href={ROUTES.PROFILE} className="mt-2 inline-block font-semibold underline">
+              Go to Profile → Connect Instagram
+            </Link>
+          </div>
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">

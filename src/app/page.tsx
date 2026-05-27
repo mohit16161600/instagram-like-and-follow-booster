@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ArrowRight, CheckCircle2, Heart, ShieldCheck, UserPlus, Zap } from 'lucide-react'
-import { createClient } from '@/utils/supabase/server'
-import SiteFooter from '@/components/SiteFooter'
+import { createClient } from '@/lib/supabase/server'
+import SiteFooter from '@/components/layout/SiteFooter'
 
 export default async function Home() {
   const supabase = await createClient()
