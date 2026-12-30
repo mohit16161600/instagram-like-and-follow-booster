@@ -7,7 +7,7 @@ import ConfirmSignOutButton from '@/components/layout/ConfirmSignOutButton'
 import Logo from '@/components/layout/Logo'
 import { ROUTES } from '@/lib/constants/routes'
 
-export const metadata: Metadata = { title: 'Admin' }
+export const metadata: Metadata = { title: 'Admin', robots: { index: false } }
 
 export default async function AdminLayout({
   children,

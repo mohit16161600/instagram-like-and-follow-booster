@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, Geist, Geist_Mono } from "next/font/google";
+import { APP_NAME, SITE_URL } from "@/lib/constants/app";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -10,6 +11,8 @@ const geistSans = Geist({
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  // Only used for short codes, so it should not hold up the first paint.
+  preload: false,
 });
 
 const archivo = Archivo({
@@ -19,35 +22,18 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "InstaExchange — Fair Instagram growth",
-    template: "%s · InstaExchange",
+    default: `Free Instagram Like Exchange (Like for Like) · ${APP_NAME}`,
+    template: `%s · ${APP_NAME}`,
   },
   description:
-    "Earn points by helping other creators, then spend them to grow your own Instagram presence through real, verified tasks.",
-  applicationName: "InstaExchange",
-  keywords: [
-    "Instagram",
-    "Followers",
-    "Likes",
-    "Engagement",
-    "Growth",
-    "Points exchange",
-  ],
-  authors: [{ name: "InstaExchange" }],
-  robots: { index: true, follow: true },
-  openGraph: {
-    title: "InstaExchange — Fair Instagram growth",
-    description:
-      "Earn points by helping other creators, then spend them to grow your own Instagram presence through real, verified tasks.",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "InstaExchange",
-    description:
-      "Earn points by helping other creators, then spend them to grow your own Instagram presence through real, verified tasks.",
-  },
+    "Like other creators' Instagram posts to earn points, then spend them to get likes on yours. Free to join, with 50 points to start.",
+  applicationName: APP_NAME,
+  // "./" means "the page being viewed", so every page names itself.
+  alternates: { canonical: "./" },
+  openGraph: { type: "website", siteName: APP_NAME, locale: "en_IN", url: "./" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({

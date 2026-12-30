@@ -22,6 +22,7 @@ Single source of truth for architecture, modules, APIs, database, and operations
 | [Local setup](./deployment/setup.md) | Run the app locally |
 | [Environment variables](./deployment/environment.md) | Required configuration |
 | [Health checks](./operations/health-checks.md) | Monitoring Supabase connectivity |
+| [SEO](./operations/seo.md) | Titles, sitemap, structured data, adding a guide |
 | [Adding features](./maintenance/adding-features.md) | How to extend the platform |
 
 ## Project summary

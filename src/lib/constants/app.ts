@@ -2,6 +2,10 @@
 
 export const APP_NAME = 'InstaExchange'
 
+/** The one public address. Fixed on purpose: canonical links must stay the same on every deployment. */
+export const SITE_URL = 'https://insta.mohitkoli.in'
+export const CONTACT_URL = 'https://mohitkoli.in/#contact'
+
 export const POINTS = {
   STARTING_BALANCE: 50,
   TASK_CREATE_COST: 20,

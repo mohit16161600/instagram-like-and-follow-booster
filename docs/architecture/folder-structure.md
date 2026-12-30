@@ -19,12 +19,14 @@ insta/
 ```
 src/
 ├── app/                          # Next.js App Router (routes only)
+│   ├── (site)/                   # Home, guides, privacy (public, static)
 │   ├── (auth)/                   # Login & register (public)
 │   ├── (protected)/              # Authenticated user workspace
 │   ├── admin/                    # Admin console (role-gated)
 │   ├── api/health/               # Health check endpoint
 │   ├── layout.tsx                # Root HTML shell + metadata
-│   ├── page.tsx                  # Marketing landing page
+│   ├── robots.ts, sitemap.ts     # Search engine files
+│   ├── opengraph-image.png       # Picture shown when a link is shared
 │   └── globals.css               # Tailwind + theme tokens
 │
 ├── components/

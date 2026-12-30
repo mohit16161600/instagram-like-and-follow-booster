@@ -9,6 +9,17 @@ const nextConfig: NextConfig = {
   },
   poweredByHeader: false,
   reactStrictMode: true,
+  // One address for search engines and people: the default Vercel address forwards to the real one.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "instagram-like-and-follow-booster.vercel.app" }],
+        destination: "https://insta.mohitkoli.in/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },

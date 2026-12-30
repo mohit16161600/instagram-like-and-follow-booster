@@ -10,6 +10,8 @@ export const ROUTES = {
   CREATE_TASK: '/create-task',
   ADMIN: '/admin',
   HEALTH: '/api/health',
+  GUIDES: '/guides',
+  PRIVACY: '/privacy',
 } as const
 
 export const PROTECTED_ROUTE_PREFIXES = [

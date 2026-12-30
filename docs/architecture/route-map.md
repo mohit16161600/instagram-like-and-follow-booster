@@ -6,7 +6,11 @@ Complete mapping: **Route → Page → Server action → Database tables**
 
 | Route | Page file | Auth | DB tables read |
 |-------|-----------|------|----------------|
-| `/` | `app/page.tsx` | Optional | — (auth session only) |
+| `/` | `app/(site)/page.tsx` | Public, static | — |
+| `/guides` | `app/(site)/guides/page.tsx` | Public, static | — |
+| `/guides/<slug>` | `app/(site)/guides/<slug>/page.tsx` | Public, static | — |
+| `/privacy` | `app/(site)/privacy/page.tsx` | Public, static | — |
+| `/robots.txt`, `/sitemap.xml` | `app/robots.ts`, `app/sitemap.ts` | Public, static | — |
 | `/login` | `app/(auth)/login/page.tsx` | Public | — |
 | `/register` | `app/(auth)/register/page.tsx` | Public | — |
 | `/api/health` | `app/api/health/route.ts` | Public | `users` |
@@ -34,10 +38,16 @@ Complete mapping: **Route → Page → Server action → Database tables**
 | Authenticated + `/login` or `/register` | → `/dashboard` |
 | Non-admin + `/admin` | → `/dashboard` |
 
+The home page, guides, privacy, `robots.txt` and `sitemap.xml` skip the proxy (`src/proxy.ts`), so they load from the
+cache. They must not read cookies. `AuthSwitch` swaps the buttons for signed-in visitors in the browser.
+
+`next.config.ts` sends `instagram-like-and-follow-booster.vercel.app` to `https://insta.mohitkoli.in` for good.
+
 ## Layout hierarchy
 
 ```
 app/layout.tsx
+├── (site)/layout.tsx          → public header + main + SiteFooter
 ├── (auth)/layout.tsx          → centered auth card
 ├── (protected)/layout.tsx     → Header (sidebar on desktop, tab bar on phones) + main + SiteFooter
 └── admin/layout.tsx           → Admin sidebar shell

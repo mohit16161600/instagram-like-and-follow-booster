@@ -1,5 +1,8 @@
+import type { Metadata } from 'next'
 import Header from '@/components/layout/Header'
 import SiteFooter from '@/components/layout/SiteFooter'
+
+export const metadata: Metadata = { robots: { index: false } }
 
 export default function ProtectedLayout({
   children,
