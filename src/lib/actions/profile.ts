@@ -4,7 +4,7 @@
 
 import { reportProjectIssueWithUserContext } from '@/lib/alerts/report'
 
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 
 import { serviceUnavailableMessage } from '@/lib/errors/user-messages'
 
@@ -86,7 +86,7 @@ export async function updateProfile(formData: FormData) {
 
 
 
-  const { error } = await supabase
+  const { error } = await createServiceClient()
 
     .from('users')
 

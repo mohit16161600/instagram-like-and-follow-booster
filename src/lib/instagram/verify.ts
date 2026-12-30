@@ -3,13 +3,39 @@ import { extractPostPath, extractProfileUsername } from '@/lib/validation/instag
 
 type GraphError = { message?: string; code?: number }
 
-async function graphGet<T>(path: string, accessToken: string): Promise<T & { error?: GraphError }> {
-  const separator = path.includes('?') ? '&' : '?'
-  const res = await fetch(
-    `https://graph.facebook.com/${getGraphApiVersion()}/${path}${separator}access_token=${encodeURIComponent(accessToken)}`,
-    { cache: 'no-store' },
-  )
-  return res.json() as Promise<T & { error?: GraphError }>
+/**
+ * not_done      — Meta answered and the action is not there (the only case that locks the task)
+ * token_expired — the task owner must reconnect Instagram
+ * unavailable   — Meta or the network failed; nobody's fault
+ */
+type FailureReason = 'not_done' | 'token_expired' | 'unavailable'
+export type VerificationResult = { verified: true } | { verified: false; reason: FailureReason; error: string }
+
+const TOKEN_ERROR_CODE = 190
+
+function describeFailure(reason: Exclude<FailureReason, 'not_done'>): VerificationResult {
+  return {
+    verified: false,
+    reason,
+    error:
+      reason === 'token_expired'
+        ? 'The task owner must reconnect Instagram, so this task was removed from the queue.'
+        : 'Instagram could not be checked right now. Try again in a few minutes, or skip this task.',
+  }
+}
+
+async function fetchGraph<T>(url: string): Promise<T & { error?: GraphError }> {
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    return (await res.json()) as T & { error?: GraphError }
+  } catch (error) {
+    return { error: { message: String(error) } } as T & { error?: GraphError }
+  }
+}
+
+function failureFromGraphError(error: GraphError): 'token_expired' | 'unavailable' {
+  console.error('[instagram/verify] Graph API error:', error.code, error.message)
+  return error.code === TOKEN_ERROR_CODE ? 'token_expired' : 'unavailable'
 }
 
 /** Paginate Instagram Graph API cursor endpoints. */
@@ -17,20 +43,15 @@ async function paginate<T>(
   initialPath: string,
   accessToken: string,
   onPage: (items: T[]) => boolean,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<{ ok: true } | { ok: false; reason: FailureReason }> {
   let nextUrl: string | null =
     `https://graph.facebook.com/${getGraphApiVersion()}/${initialPath}${initialPath.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(accessToken)}`
 
   while (nextUrl) {
-    const res = await fetch(nextUrl, { cache: 'no-store' })
-    const json = (await res.json()) as {
-      data?: T[]
-      paging?: { next?: string }
-      error?: GraphError
-    }
+    const json: { data?: T[]; paging?: { next?: string }; error?: GraphError } = await fetchGraph(nextUrl)
 
-    if (json.error?.message) {
-      return { ok: false, error: json.error.message }
+    if (json.error) {
+      return { ok: false, reason: failureFromGraphError(json.error) }
     }
 
     if (onPage(json.data ?? [])) {
@@ -40,7 +61,7 @@ async function paginate<T>(
     nextUrl = json.paging?.next ?? null
   }
 
-  return { ok: false, error: 'Not found' }
+  return { ok: false, reason: 'not_done' }
 }
 
 /**
@@ -53,26 +74,23 @@ export async function verifyFollowViaInstagramApi(params: {
   completerIgUserId: string
   completerUsername: string
   expectedTargetUsername: string
-}): Promise<{ verified: true } | { verified: false; error: string }> {
+}): Promise<VerificationResult> {
   const expected = params.expectedTargetUsername.toLowerCase()
   const completerUsername = params.completerUsername.toLowerCase()
 
-  const ownerProfile = await graphGet<{ username?: string; error?: GraphError }>(
-    `${params.ownerIgUserId}?fields=username`,
-    params.ownerAccessToken,
+  const ownerProfile = await fetchGraph<{ username?: string }>(
+    `https://graph.facebook.com/${getGraphApiVersion()}/${params.ownerIgUserId}?fields=username&access_token=${encodeURIComponent(params.ownerAccessToken)}`,
   )
 
-  if (ownerProfile.error?.message) {
-    return {
-      verified: false,
-      error: 'Task owner Instagram connection expired. They must reconnect Instagram in Profile.',
-    }
+  if (ownerProfile.error) {
+    return describeFailure(failureFromGraphError(ownerProfile.error))
   }
 
   if ((ownerProfile.username ?? '').toLowerCase() !== expected) {
     return {
       verified: false,
-      error: 'This follow task target does not match the creator connected Instagram account.',
+      reason: 'unavailable',
+      error: 'The task owner changed their Instagram account, so this task cannot be verified. Please skip it.',
     }
   }
 
@@ -91,10 +109,14 @@ export async function verifyFollowViaInstagramApi(params: {
     return { verified: true }
   }
 
+  if (result.reason !== 'not_done') {
+    return describeFailure(result.reason)
+  }
+
   return {
     verified: false,
-    error:
-      'Your Instagram account was not found in the followers list. Follow the profile using your connected Instagram account, then verify again.',
+    reason: 'not_done',
+    error: 'Your Instagram account was not found in the followers list, so this task is now locked for you.',
   }
 }
 
@@ -107,7 +129,7 @@ export async function verifyLikeViaCommentApi(params: {
   mediaId: string
   completerUsername: string
   verificationCode: string
-}): Promise<{ verified: true } | { verified: false; error: string }> {
+}): Promise<VerificationResult> {
   const code = params.verificationCode.toUpperCase()
   const username = params.completerUsername.toLowerCase()
 
@@ -126,9 +148,14 @@ export async function verifyLikeViaCommentApi(params: {
     return { verified: true }
   }
 
+  if (result.reason !== 'not_done') {
+    return describeFailure(result.reason)
+  }
+
   return {
     verified: false,
-    error: `Comment the code ${code} on the post from your connected Instagram account (@${params.completerUsername}), then verify again.`,
+    reason: 'not_done',
+    error: `No comment with the code ${code} from @${params.completerUsername} was found, so this task is now locked for you.`,
   }
 }
 

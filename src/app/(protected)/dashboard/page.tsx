@@ -1,145 +1,246 @@
-import { createClient } from '@/lib/supabase/server'
+import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Coins, ListTodo, PlusCircle, TrendingUp, UserCircle2 } from 'lucide-react'
+import { ArrowRight, CheckCircle2, CircleAlert, CirclePlus, Heart, UserPlus } from 'lucide-react'
+import PointsChart from '@/components/features/user/PointsChart'
+import ExchangeLoop from '@/components/layout/ExchangeLoop'
+import { createClient } from '@/lib/supabase/server'
+import { POINTS } from '@/lib/constants/app'
+import { ROUTES } from '@/lib/constants/routes'
+import { dayKey, formatDate, lastDays } from '@/lib/format'
 
-export default async function DashboardPage() {
+export const metadata: Metadata = { title: 'Dashboard' }
+
+const LIST_LIMIT = 6
+const CHART_DAYS = 7
+
+type DashboardPageProps = {
+  searchParams?: Promise<{ created?: string }>
+}
+
+export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const supabase = await createClient()
+  const params = await searchParams
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  const [{ data: profile }, { count: activeTaskCount }, { count: completedTaskCount }] = await Promise.all([
-    user
-      ? supabase
-          .from('users')
-          .select('points, instagram_username, instagram_ig_user_id, instagram_connected_at')
-          .eq('id', user.id)
-          .single()
-      : Promise.resolve({ data: null }),
-    user
-      ? supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'active')
-      : Promise.resolve({ count: 0 }),
-    user
-      ? supabase.from('actions').select('id', { count: 'exact', head: true }).eq('completed_by_user', user.id).eq('status', 'approved')
-      : Promise.resolve({ count: 0 }),
+  if (!user) return null
+
+  const chartDays = lastDays(CHART_DAYS)
+
+  const [
+    { data: profile },
+    { count: activeCount },
+    { count: completedCount },
+    { data: tasks },
+    { data: earned },
+    { data: weekActions },
+  ] = await Promise.all([
+    supabase.from('users').select('points, instagram_username, instagram_ig_user_id').eq('id', user.id).single(),
+    supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'active'),
+    supabase
+      .from('actions')
+      .select('id', { count: 'exact', head: true })
+      .eq('completed_by_user', user.id)
+      .eq('status', 'approved'),
+    supabase
+      .from('tasks')
+      .select('id, task_type, points_cost, status, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(LIST_LIMIT),
+    supabase
+      .from('actions')
+      .select('id, points_earned, created_at, tasks(task_type)')
+      .eq('completed_by_user', user.id)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false })
+      .limit(LIST_LIMIT),
+    supabase
+      .from('actions')
+      .select('points_earned, created_at')
+      .eq('completed_by_user', user.id)
+      .eq('status', 'approved')
+      .gte('created_at', `${chartDays[0].key}T00:00:00+05:30`),
   ])
 
+  // Both lists are newest-first and limited, so the merged top entries are exact.
+  const activity = [
+    ...(earned ?? []).map((action) => {
+      const task = Array.isArray(action.tasks) ? action.tasks[0] : action.tasks
+      return {
+        id: action.id,
+        type: task?.task_type,
+        label: task?.task_type === 'like' ? 'Liked a post' : 'Followed a profile',
+        change: action.points_earned,
+        date: action.created_at,
+      }
+    }),
+    ...(tasks ?? []).map((task) => ({
+      id: task.id,
+      type: 'create',
+      label: task.task_type === 'like' ? 'Created a like task' : 'Created a follow task',
+      change: -POINTS.TASK_CREATE_COST,
+      date: task.created_at,
+    })),
+  ]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, LIST_LIMIT)
+
+  const points = profile?.points ?? 0
+  const affordable = Math.floor(points / POINTS.TASK_CREATE_COST)
+  const week = chartDays.map((day) => ({
+    ...day,
+    points: (weekActions ?? [])
+      .filter((action) => dayKey(action.created_at) === day.key)
+      .reduce((sum, action) => sum + action.points_earned, 0),
+  }))
+
   return (
-    <div className="space-y-8">
-      <section className="overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm">
-        <div className="bg-slate-950 px-6 py-8 text-white sm:px-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-sm font-medium uppercase tracking-[0.24em] text-sky-200">Dashboard</p>
-              <h2 className="mt-3 text-3xl font-semibold">Welcome back{profile?.instagram_username ? `, @${profile.instagram_username}` : ''}.</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200">
-                Track your points, review your activity, and move quickly between earning points and creating new requests.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Link href="/tasks-feed" className="inline-flex items-center justify-center rounded-full border border-white/15 bg-white/10 px-5 py-3 text-sm font-medium text-white transition hover:bg-white/15">
-                <TrendingUp className="mr-2 h-4 w-4" />
-                Earn Points
-              </Link>
-              <Link href="/create-task" className="inline-flex items-center justify-center rounded-full bg-sky-500 px-5 py-3 text-sm font-medium text-white transition hover:bg-sky-400">
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Create Request
-              </Link>
-            </div>
-          </div>
-        </div>
-        <div className="grid gap-4 px-6 py-6 sm:px-8 md:grid-cols-3">
-          <div className="rounded-3xl border border-amber-200 bg-amber-50 p-5">
-            <p className="text-sm font-medium text-amber-900">Available points</p>
-            <p className="mt-3 text-3xl font-semibold text-amber-950">{profile?.points ?? 0}</p>
-            <p className="mt-2 text-sm text-amber-800">Use these to create follower and like requests.</p>
-          </div>
-          <div className="rounded-3xl border border-sky-200 bg-sky-50 p-5">
-            <p className="text-sm font-medium text-sky-900">Active requests</p>
-            <p className="mt-3 text-3xl font-semibold text-sky-950">{activeTaskCount ?? 0}</p>
-            <p className="mt-2 text-sm text-sky-800">Your currently running tasks waiting for engagement.</p>
-          </div>
-          <div className="rounded-3xl border border-emerald-200 bg-emerald-50 p-5">
-            <p className="text-sm font-medium text-emerald-900">Completed tasks</p>
-            <p className="mt-3 text-3xl font-semibold text-emerald-950">{completedTaskCount ?? 0}</p>
-            <p className="mt-2 text-sm text-emerald-800">Approved actions you have finished successfully.</p>
-          </div>
-        </div>
-      </section>
+    <div className="space-y-6">
+      <div className="pb-2">
+        <h1 className="display text-4xl sm:text-5xl">Dashboard</h1>
+        <p className="mt-3 text-lg break-all text-muted">
+          {profile?.instagram_username ? `@${profile.instagram_username}` : user.email}
+        </p>
+      </div>
 
-      <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-slate-950 p-3 text-white">
-              <ListTodo className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-slate-950">What to do next</h3>
-              <p className="text-sm text-slate-600">A clearer path for moving through the app without guessing.</p>
-            </div>
-          </div>
-          <div className="mt-6 space-y-4">
-            <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-              <p className="text-sm font-semibold text-slate-950">Earn before you spend</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Visit the tasks feed to complete jobs, follow the verification steps, and increase your balance.
-              </p>
-              <Link href="/tasks-feed" className="mt-4 inline-flex items-center text-sm font-medium text-sky-700 hover:text-sky-800">
-                Open tasks feed
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </div>
-            <div className="rounded-3xl border border-slate-200 bg-slate-50 p-5">
-              <p className="text-sm font-semibold text-slate-950">Keep your profile ready</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Connect Instagram on your profile for API-verified tasks. Manual username alone is not enough to earn or create tasks.
-              </p>
-              <Link href="/profile" className="mt-4 inline-flex items-center text-sm font-medium text-sky-700 hover:text-sky-800">
-                {profile?.instagram_ig_user_id ? 'Manage Instagram connection' : 'Connect Instagram'}
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </div>
-          </div>
+      {params?.created === '1' && (
+        <div role="status" className="notice notice-success">
+          <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <p>Your task is live. Other members can see it in their queue now.</p>
         </div>
+      )}
 
-        <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="rounded-2xl bg-sky-100 p-3 text-sky-800">
-              <UserCircle2 className="h-5 w-5" />
-            </div>
-            <div>
-              <h3 className="text-lg font-semibold text-slate-950">Account snapshot</h3>
-              <p className="text-sm text-slate-600">Core details at a glance with clearer text contrast.</p>
+      {profile && !profile.instagram_ig_user_id && (
+        <div className="notice notice-warning flex-wrap items-center">
+          <CircleAlert className="size-5 shrink-0" aria-hidden />
+          <p className="min-w-60 flex-1">Connect your Instagram account to earn points and create tasks.</p>
+          <Link href={ROUTES.PROFILE} className="btn btn-secondary">
+            Connect Instagram
+          </Link>
+        </div>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[1.35fr_1fr]">
+        <section className="sunset relative flex animate-rise flex-col justify-between overflow-hidden rounded-3xl p-6 sm:p-9">
+          <ExchangeLoop className="absolute -top-20 -right-36 size-72 sm:-top-32 sm:-right-44 sm:size-96 text-night/15" strokeWidth={14} />
+          <div className="relative">
+            <h2 className="text-lg font-bold">Points balance</h2>
+            <p className="display mt-3 text-8xl tabular-nums sm:text-9xl">{points}</p>
+            <p className="mt-4 text-lg font-medium">
+              {affordable > 0
+                ? `Enough for ${affordable} ${affordable === 1 ? 'task' : 'tasks'} of your own.`
+                : `${POINTS.TASK_CREATE_COST - points} more points for your next task.`}
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href={ROUTES.TASKS_FEED} className="btn btn-night btn-lg max-sm:w-full">
+                Earn points
+                <ArrowRight className="size-5" aria-hidden />
+              </Link>
+              <Link
+                href={ROUTES.CREATE_TASK}
+                className="btn btn-lg border-2 border-night text-night hover:bg-night/10 max-sm:w-full"
+              >
+                Create task
+              </Link>
             </div>
           </div>
-          <div className="mt-6 space-y-4">
-            <div className="rounded-3xl bg-slate-950 p-5 text-white">
-              <p className="text-xs font-medium uppercase tracking-[0.22em] text-sky-200">Instagram</p>
-              <p className="mt-2 text-2xl font-semibold">
-                {profile?.instagram_ig_user_id
-                  ? `@${profile.instagram_username ?? 'connected'}`
-                  : profile?.instagram_username
-                    ? `@${profile.instagram_username} (not API-connected)`
-                    : 'Not connected'}
-              </p>
-              {profile?.instagram_connected_at && (
-                <p className="mt-2 text-xs text-slate-400">
-                  API connected {new Date(profile.instagram_connected_at).toLocaleDateString()}
-                </p>
-              )}
-            </div>
-            <div className="rounded-3xl border border-slate-200 bg-white p-5">
-              <div className="flex items-center gap-3">
-                <Coins className="h-5 w-5 text-amber-500" />
-                <div>
-                  <p className="text-sm font-semibold text-slate-950">Balance reminder</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-600">Each new request costs 20 points, so keep earning to maintain steady activity.</p>
-                </div>
+          <dl className="relative mt-9 grid grid-cols-2 gap-3">
+            {[
+              { label: 'Your active tasks', value: activeCount ?? 0 },
+              { label: 'Tasks you completed', value: completedCount ?? 0 },
+            ].map(({ label, value }) => (
+              <div key={label} className="flex flex-col-reverse justify-end rounded-2xl bg-night p-4 text-ink sm:p-5">
+                <dt className="mt-1 text-sm text-muted">{label}</dt>
+                <dd className="display text-3xl tabular-nums sm:text-4xl">{value}</dd>
               </div>
+            ))}
+          </dl>
+        </section>
+
+        <PointsChart days={week} />
+      </div>
+
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        <section className="card">
+          <h2 className="display border-b border-line px-6 py-5 text-xl">Your tasks</h2>
+          {tasks?.length ? (
+            <ul className="divide-y divide-line">
+              {tasks.map((task) => {
+                const isLike = task.task_type === 'like'
+                const reward = isLike ? POINTS.REWARD_LIKE : POINTS.REWARD_FOLLOW
+                const goal = POINTS.TASK_CREATE_COST / reward
+                const done = Math.min(goal, Math.max(0, Math.floor((POINTS.TASK_CREATE_COST - task.points_cost) / reward)))
+                const Icon = isLike ? Heart : UserPlus
+
+                return (
+                  <li key={task.id} className="flex gap-4 px-6 py-5">
+                    <span className="sunset flex size-12 shrink-0 items-center justify-center rounded-2xl">
+                      <Icon className="size-6" strokeWidth={2.5} aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                        <p className="text-lg font-bold tabular-nums">
+                          {done} of {goal} {isLike ? 'likes' : 'follows'}
+                        </p>
+                        <p className="text-sm text-muted">
+                          {task.status === 'completed' ? 'Finished' : formatDate(task.created_at)}
+                        </p>
+                      </div>
+                      {/* One block per like or follow. */}
+                      <div aria-hidden className="mt-3 flex gap-1">
+                        {Array.from({ length: goal }, (_, i) => (
+                          <span key={i} className={`h-2.5 flex-1 rounded-sm ${i < done ? 'bg-hot' : 'bg-line'}`} />
+                        ))}
+                      </div>
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <div className="px-6 py-12 text-center">
+              <p className="mx-auto max-w-xs leading-7 text-muted">
+                Nothing here yet. Put a post in front of other creators for {POINTS.TASK_CREATE_COST} points.
+              </p>
+              <Link href={ROUTES.CREATE_TASK} className="btn btn-secondary mt-5">
+                Create your first task
+              </Link>
             </div>
-          </div>
-        </div>
-      </section>
+          )}
+        </section>
+
+        <section className="card">
+          <h2 className="display border-b border-line px-6 py-5 text-xl">Recent points</h2>
+          {activity.length ? (
+            <ul className="divide-y divide-line">
+              {activity.map(({ id, type, label, change, date }) => {
+                const Icon = type === 'create' ? CirclePlus : type === 'like' ? Heart : UserPlus
+
+                return (
+                  <li key={id} className="flex items-center gap-4 px-6 py-4">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-raised">
+                      <Icon className={`size-5 ${change > 0 ? 'text-gold' : 'text-muted'}`} aria-hidden />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-bold">{label}</p>
+                      <p className="text-sm text-muted">{formatDate(date)}</p>
+                    </div>
+                    <p className={`display text-xl tabular-nums ${change > 0 ? 'text-gold' : 'text-muted'}`}>
+                      {change > 0 ? `+${change}` : `−${Math.abs(change)}`}
+                    </p>
+                  </li>
+                )
+              })}
+            </ul>
+          ) : (
+            <p className="mx-auto max-w-xs px-6 py-12 text-center leading-7 text-muted">
+              Points you earn and spend will show up here.
+            </p>
+          )}
+        </section>
+      </div>
     </div>
   )
 }

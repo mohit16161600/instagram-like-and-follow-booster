@@ -1,43 +1,198 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@theme {
+  --color-canvas: #0d0710;
+  --color-surface: #1a1120;
+  --color-raised: #281b31;
+  --color-line: #3a2b44;
+  --color-control: #806e8c;
+  --color-ink: #fcf6fd;
+  --color-muted: #bfb1c9;
+  /* Text on the sunset gradient and on gold. */
+  --color-night: #17060f;
+  --color-hot: #ff2e74;
+  --color-rose: #ff7ba6;
+  --color-ember: #ff8a1e;
+  --color-gold: #ffb020;
+
+  --animate-rise: rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-ticker: ticker 28s linear infinite;
+  --animate-orbit: orbit 40s linear infinite;
+  --animate-heart: heart 5s ease-in-out infinite;
+  --animate-grow: grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+  }
+  @keyframes float {
+    50% {
+      transform: translateY(-14px);
+    }
+  }
+  @keyframes ticker {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes heart {
+    0%,
+    20%,
+    100% {
+      transform: scale(0);
+      opacity: 0;
+    }
+    28% {
+      transform: scale(1.25);
+      opacity: 1;
+    }
+    34%,
+    60% {
+      transform: scale(1);
+      opacity: 1;
+    }
+    72% {
+      transform: scale(1.1);
+      opacity: 0;
+    }
+  }
+  @keyframes grow {
+    from {
+      transform: scaleY(0);
+    }
+  }
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
+@layer base {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    color-scheme: dark;
+  }
+
+  body {
+    @apply overflow-x-clip bg-canvas font-sans text-ink;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-gold);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    @apply bg-hot text-night;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation: none !important;
+      transition: none !important;
+    }
   }
 }
 
-* {
-  box-sizing: border-box;
-}
+@layer components {
+  /* Heavy, wide headings and big numbers. */
+  .display {
+    font-family: var(--font-archivo), sans-serif;
+    font-stretch: 122%;
+    @apply leading-none font-extrabold tracking-tight;
+  }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
-}
+  .sunset {
+    background-image: linear-gradient(115deg, #ffb43a 0%, #ff7a2f 38%, #ff2e74 100%);
+    @apply text-night;
+  }
 
-a,
-button,
-input,
-select,
-textarea {
-  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease;
-}
+  .coin {
+    background: radial-gradient(circle at 35% 30%, #ffe39a, #ffb020 55%, #e88a00);
+    box-shadow: inset 0 0 0 2px rgb(255 240 200 / 0.55);
+    @apply inline-block shrink-0 rounded-full;
+  }
 
-@utility bg-grid-slate-50 {
-  background-image: radial-gradient(circle, #f8fafc 1px, transparent 1px);
-  background-size: 24px 24px;
+  .card {
+    @apply rounded-2xl border border-line bg-surface;
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-bold whitespace-nowrap transition disabled:cursor-not-allowed disabled:opacity-45;
+  }
+
+  .btn-primary {
+    background-image: linear-gradient(100deg, #ffa336, #ff4d5e 60%, #ff2e74);
+    @apply text-night not-disabled:hover:brightness-110 not-disabled:active:scale-[0.98];
+  }
+
+  .btn-secondary {
+    @apply border border-control bg-raised text-ink not-disabled:hover:border-ink;
+  }
+
+  .btn-ghost {
+    @apply text-muted hover:bg-raised hover:text-ink;
+  }
+
+  /* Solid button for use on the sunset gradient. */
+  .btn-night {
+    @apply bg-night text-ink hover:bg-black;
+  }
+
+  .btn-lg {
+    @apply min-h-14 px-8 text-base;
+  }
+
+  .btn-sm {
+    @apply min-h-9 px-4 text-xs;
+  }
+
+  .label {
+    @apply block text-sm font-semibold text-ink;
+  }
+
+  /* 16px text on phones keeps iOS from zooming into the field. [readonly], because :read-only also matches selects. */
+  .field {
+    @apply block min-h-12 w-full rounded-xl border border-control bg-canvas px-4 text-base text-ink placeholder:text-muted [&[readonly]]:border-line [&[readonly]]:bg-raised [&[readonly]]:text-muted;
+  }
+
+  .link {
+    @apply font-bold text-rose underline-offset-4 hover:underline;
+  }
+
+  .notice {
+    @apply flex items-start gap-3 rounded-2xl border border-line bg-surface p-4 text-sm leading-6;
+  }
+
+  .notice-success {
+    @apply border-emerald-500/50 bg-emerald-950 text-emerald-100;
+  }
+
+  .notice-error {
+    @apply border-red-500/50 bg-red-950 text-red-100;
+  }
+
+  .notice-warning {
+    @apply border-gold/50 bg-[#33210a] text-amber-100;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-full bg-raised px-2.5 py-1 text-xs font-semibold text-muted;
+  }
 }

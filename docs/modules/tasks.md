@@ -9,21 +9,22 @@ Core exchange loop: earn points by completing others' tasks, spend points to cre
 ### Earn points (`/tasks-feed`)
 
 - Shows one task at a time (FIFO queue)
-- User opens Instagram link, waits 2s, claims points
-- Verification: username match (follow) or URL match (like)
-- Failed attempts recorded as `actions.status = 'rejected'`
+- User opens the Instagram link, does the task, then clicks Verify
+- Verification runs through the Meta Graph API (see `docs/workflows/point-exchange.md`)
+- Failed and skipped tasks are recorded as `actions.status = 'rejected'`
 
 ### Create task (`/create-task`)
 
 - Costs 20 points
 - Validates Instagram URL shape + optional reachability probe
-- Optimistic-lock deduction prevents double-spend
+- SQL function `create_task` charges the points and inserts the task in one transaction
 
 ## Files
 
 | File | Role |
 |------|------|
-| `src/lib/actions/tasks.ts` | `createTask`, `checkTaskAvailability`, `completeTaskAction` |
+| `src/lib/actions/tasks.ts` | `createTask`, `beginTaskVerification`, `verifyTaskCompletion`, `skipTask` |
+| `src/lib/tasks/queue.ts` | Loads the current queue task (SQL function `next_task`) |
 | `src/lib/validation/instagram.ts` | URL/username validation |
 | `src/lib/constants/app.ts` | Point values and limits |
 | `src/components/features/tasks/TaskCard.tsx` | Task UI + client verification flow |
@@ -42,5 +43,6 @@ Core exchange loop: earn points by completing others' tasks, spend points to cre
 
 - Tasks ordered by `created_at ASC`
 - User cannot see their own tasks in the feed
-- User cannot retry a task they already attempted
+- User cannot retry a task they failed or skipped; Meta/API errors do not lock it
+- Tasks whose owner is banned, disconnected or has an expired token are left out
 - Only the current queue head can be opened/claimed

@@ -1,7 +1,7 @@
 'use server'
 
 import { reportProjectIssueWithUserContext } from '@/lib/alerts/report'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import {
   instagramUnavailableMessage,
   serviceUnavailableMessage,
@@ -51,7 +51,7 @@ export async function disconnectInstagram() {
     return { error: 'Not authenticated' }
   }
 
-  const { error } = await supabase
+  const { error } = await createServiceClient()
     .from('users')
     .update({
       instagram_ig_user_id: null,
@@ -78,11 +78,19 @@ export async function disconnectInstagram() {
 
 export async function saveInstagramConnectionFromOAuth(code: string, userId: string) {
   const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  // The save bypasses RLS, so only the user who started the flow may finish it.
+  if (user?.id !== userId) {
+    throw new Error('Please sign in with the account that started the Instagram connection.')
+  }
 
   const { accessToken, expiresIn } = await exchangeCodeForUserToken(code)
   const igAccount = await fetchInstagramBusinessAccount(accessToken, expiresIn)
 
-  const { error } = await supabase
+  const { error } = await createServiceClient()
     .from('users')
     .update({
       instagram_ig_user_id: igAccount.igUserId,

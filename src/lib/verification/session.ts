@@ -1,14 +1,5 @@
 import { createHmac, timingSafeEqual } from 'crypto'
-import { generateVerificationCode } from '@/lib/instagram/config'
-
-function getSigningSecret() {
-  return (
-    process.env.VERIFICATION_SECRET ??
-    process.env.SUPABASE_SERVICE_ROLE_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-    'dev-insecure-session-secret'
-  )
-}
+import { generateVerificationCode, getSigningSecret } from '@/lib/instagram/config'
 
 /** Signed session for a like-task comment verification code (no timers). */
 export function createLikeVerificationSession(taskId: string, userId: string) {

@@ -1,4 +1,5 @@
 import { createServerClient } from '@supabase/ssr'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
 
 /** Server Supabase client — uses anon key + user session cookies (correct for auth OTP). */
@@ -30,31 +31,19 @@ export async function createClient() {
   })
 }
 
-/** Bypasses RLS — use only for trusted server-side jobs when service role key is set. */
-export async function createServiceClient() {
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+/**
+ * Bypasses RLS — the only client allowed to write. It carries no user session,
+ * so callers must check the signed-in user and scope every query themselves.
+ */
+export function createServiceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
 
   if (!url || !serviceKey) {
-    return createClient()
+    throw new Error('Database service key is not configured')
   }
 
-  const cookieStore = await cookies()
-
-  return createServerClient(url, serviceKey, {
-    cookies: {
-      getAll() {
-        return cookieStore.getAll()
-      },
-      setAll(cookiesToSet) {
-        try {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options),
-          )
-        } catch {
-          // no-op in Server Components
-        }
-      },
-    },
+  return createSupabaseClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
   })
 }

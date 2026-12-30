@@ -25,7 +25,6 @@ export type UserRole = (typeof USER_ROLES)[number]
 export const OTP_COOLDOWN_SECONDS = 60
 export const INSTAGRAM_FETCH_TIMEOUT_MS = 8_000
 export const VERIFICATION_INPUT_MAX_LENGTH = 500
-export const TASK_QUEUE_BATCH_SIZE = 50
 export const ADMIN_USER_LIST_LIMIT = 100
 
 /** Paths that should be revalidated after mutating tasks or points. */

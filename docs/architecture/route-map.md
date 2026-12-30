@@ -16,7 +16,7 @@ Complete mapping: **Route → Page → Server action → Database tables**
 | Route | Page file | Components | Actions | DB tables |
 |-------|-----------|------------|---------|-----------|
 | `/dashboard` | `(protected)/dashboard/page.tsx` | — | — | `users`, `tasks`, `actions` |
-| `/tasks-feed` | `(protected)/tasks-feed/page.tsx` | `TaskCard` | `checkTaskAvailability`, `completeTaskAction` | `tasks`, `actions`, `users` |
+| `/tasks-feed` | `(protected)/tasks-feed/page.tsx` | `TaskCard` | `beginTaskVerification`, `verifyTaskCompletion`, `skipTask` | `tasks`, `actions`, `users` |
 | `/create-task` | `(protected)/create-task/page.tsx` | — | `createTask` | `users`, `tasks` |
 | `/profile` | `(protected)/profile/page.tsx` | — | `updateProfile` | `users` |
 
@@ -39,6 +39,6 @@ Complete mapping: **Route → Page → Server action → Database tables**
 ```
 app/layout.tsx
 ├── (auth)/layout.tsx          → centered auth card
-├── (protected)/layout.tsx     → Header + main + SiteFooter
+├── (protected)/layout.tsx     → Header (sidebar on desktop, tab bar on phones) + main + SiteFooter
 └── admin/layout.tsx           → Admin sidebar shell
 ```

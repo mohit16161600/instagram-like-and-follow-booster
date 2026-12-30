@@ -1,7 +1,41 @@
 import Link from 'next/link'
-import { ArrowRight, CheckCircle2, Heart, ShieldCheck, UserPlus, Zap } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Check, Heart, Instagram, Plus, UserPlus } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
+import HeroArt from '@/components/features/home/HeroArt'
+import ExchangeLoop from '@/components/layout/ExchangeLoop'
+import Logo from '@/components/layout/Logo'
 import SiteFooter from '@/components/layout/SiteFooter'
+import { POINTS } from '@/lib/constants/app'
+import { ROUTES } from '@/lib/constants/routes'
+
+const { STARTING_BALANCE, REWARD_FOLLOW, REWARD_LIKE, TASK_CREATE_COST } = POINTS
+const LIKES_PER_TASK = TASK_CREATE_COST / REWARD_LIKE
+const FOLLOWS_PER_TASK = TASK_CREATE_COST / REWARD_FOLLOW
+
+const TICKER = [
+  `Sign up +${STARTING_BALANCE}`,
+  `Like a post +${REWARD_LIKE}`,
+  `Follow a creator +${REWARD_FOLLOW}`,
+  `Create your own task −${TASK_CREATE_COST}`,
+]
+
+const QUESTIONS = [
+  {
+    question: 'How is a like checked?',
+    answer:
+      'Instagram does not show apps who liked a post. So you like the post and also comment a one-time code on it. We look for that comment.',
+  },
+  {
+    question: 'What if a check fails?',
+    answer:
+      'If the action is not there, the task is locked for you and pays nothing. If Instagram itself has a problem, nothing is locked and you can try again or skip.',
+  },
+  {
+    question: 'Do I need a Business or Creator account?',
+    answer:
+      'Yes, linked to a Facebook Page. Instagram does not let apps check personal accounts. Switching is free in the Instagram app settings.',
+  },
+]
 
 export default async function Home() {
   const supabase = await createClient()
@@ -9,148 +43,167 @@ export default async function Home() {
     data: { user },
   } = await supabase.auth.getUser()
 
+  const startHref = user ? ROUTES.DASHBOARD : ROUTES.REGISTER
+
   return (
-    <div className="min-h-screen bg-white text-slate-950">
-      <nav className="sticky top-0 z-50 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-950 text-sm font-bold text-white">
-              IX
-            </div>
-            <div>
-              <p className="text-lg font-semibold text-slate-950">InstaExchange</p>
-              <p className="text-xs font-medium uppercase tracking-[0.24em] text-slate-500">Fair growth flow</p>
-            </div>
+    <div className="flex min-h-screen flex-col overflow-x-clip">
+      <header className="mx-auto flex h-20 w-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+        <Logo />
+        {user ? (
+          <Link href={ROUTES.DASHBOARD} className="btn btn-primary">
+            Dashboard
+          </Link>
+        ) : (
+          <div className="flex items-center gap-1 sm:gap-2">
+            <Link href={ROUTES.LOGIN} className="btn btn-ghost max-sm:px-3">
+              Log in
+            </Link>
+            <Link href={ROUTES.REGISTER} className="btn btn-primary max-sm:px-4">
+              Sign up
+            </Link>
           </div>
-          <div className="flex items-center gap-3">
-            {user ? (
-              <>
-                <Link href="/dashboard" className="inline-flex items-center rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:border-slate-300 hover:text-slate-950">
-                  Dashboard
-                </Link>
-                <Link href="/tasks-feed" className="inline-flex items-center rounded-full bg-slate-950 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800">
-                  Open App
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link href="/login" className="text-sm font-medium text-slate-700 transition hover:text-slate-950">
+        )}
+      </header>
+
+      <main className="flex-1">
+        <section className="mx-auto grid max-w-7xl items-center gap-6 px-4 pt-10 pb-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:px-8 lg:pt-4 lg:pb-20">
+          <div className="animate-rise">
+            <h1 className="display text-[2.6rem] sm:text-7xl xl:text-[5.25rem]">
+              <span className="block">Give a like.</span> <span className="block text-gold">Get one back.</span>
+            </h1>
+            <p className="mt-7 max-w-xl text-lg leading-8 text-muted sm:text-xl sm:leading-9">
+              Like and follow other creators to earn points. Spend the points and other creators do the same for you.
+            </p>
+            <div className="mt-9 flex flex-wrap items-center gap-3">
+              <Link href={startHref} className="btn btn-primary btn-lg max-sm:w-full">
+                {user ? 'Go to dashboard' : `Start with ${STARTING_BALANCE} free points`}
+                <ArrowRight className="size-5" aria-hidden />
+              </Link>
+              {!user && (
+                <Link href={ROUTES.LOGIN} className="btn btn-secondary btn-lg max-sm:w-full">
                   Log in
                 </Link>
-                <Link href="/register" className="rounded-full bg-sky-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-700">
-                  Sign Up
-                </Link>
-              </>
-            )}
+              )}
+            </div>
+          </div>
+          <HeroArt />
+        </section>
+
+        <div className="sunset -mx-4 rotate-[-1.5deg] overflow-hidden py-5">
+          <div className="flex w-max animate-ticker">
+            {/* Four copies: the track slides by half its width, so the loop has no visible jump. */}
+            {[0, 1, 2, 3].map((copy) => (
+              <ul key={copy} aria-hidden={copy > 0} className="display flex shrink-0 text-2xl whitespace-nowrap sm:text-3xl">
+                {TICKER.map((item) => (
+                  <li key={item} className="flex items-center">
+                    <span className="px-8">{item}</span>
+                    <span className="size-3 rotate-45 bg-night" aria-hidden />
+                  </li>
+                ))}
+              </ul>
+            ))}
           </div>
         </div>
-      </nav>
 
-      <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_rgba(14,165,233,0.18),_transparent_26%),radial-gradient(circle_at_top_right,_rgba(16,185,129,0.16),_transparent_20%),linear-gradient(180deg,_#ffffff_0%,_#f8fafc_100%)]" />
-        <div className="relative mx-auto grid max-w-7xl gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:px-8 lg:py-24">
-          <div>
-            <div className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-medium text-sky-800">
-              <ShieldCheck className="mr-2 h-4 w-4" />
-              Real tasks, clearer verification, cleaner UI
-            </div>
-            <h1 className="mt-8 max-w-4xl text-5xl font-semibold tracking-tight text-slate-950 md:text-7xl">
-              Grow your Instagram with a task flow that feels simple and trustworthy.
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-slate-600">
-              Earn points by helping other users, spend those points on your own requests, and manage everything from a cleaner dashboard with better feedback.
-            </p>
-            <div className="mt-10 flex flex-col gap-4 sm:flex-row">
-              <Link href={user ? '/dashboard' : '/register'} className="inline-flex items-center justify-center rounded-full bg-slate-950 px-8 py-4 text-lg font-medium text-white transition hover:bg-slate-800">
-                {user ? 'Go to Dashboard' : 'Start Earning Now'}
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Link>
-              {!user ? (
-                <Link href="/login" className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-8 py-4 text-lg font-medium text-slate-700 transition hover:border-slate-400 hover:text-slate-950">
-                  I already have an account
-                </Link>
-              ) : null}
-            </div>
-            <div className="mt-10 flex flex-wrap gap-6 text-sm text-slate-600">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Clear point-based rewards
+        <section className="mx-auto max-w-7xl px-4 pt-24 pb-12 sm:px-6 lg:px-8 lg:pt-32">
+          <h2 className="display max-w-4xl text-4xl sm:text-6xl">
+            Give {LIKES_PER_TASK} likes. That pays for up to {LIKES_PER_TASK} back.
+          </h2>
+
+          <ol className="mt-14 grid gap-5 lg:grid-cols-12">
+            <li className="card flex flex-col justify-between gap-12 p-7 sm:p-9 lg:col-span-5">
+              <div aria-hidden className="flex items-center gap-3">
+                <span className="flex size-20 items-center justify-center rounded-3xl bg-raised sm:size-24">
+                  <Instagram className="size-10 sm:size-12" aria-hidden />
+                </span>
+                <span className="h-1.5 flex-1 rounded-full bg-gold" />
+                <span className="flex size-11 items-center justify-center rounded-full bg-gold text-night">
+                  <Check className="size-6" strokeWidth={3.5} aria-hidden />
+                </span>
+                <span className="h-1.5 flex-1 rounded-full bg-gold" />
+                <span className="sunset flex size-20 items-center justify-center rounded-3xl sm:size-24">
+                  <ArrowLeftRight className="size-10 sm:size-12" strokeWidth={2.75} aria-hidden />
+                </span>
               </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Guided task verification
+              <div>
+                <h3 className="display text-2xl sm:text-3xl">1. Connect Instagram</h3>
+                <p className="mt-4 text-lg leading-8 text-muted">
+                  Link a Business or Creator account. We use it to check that every task was really done.
+                </p>
               </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                Cleaner dashboard navigation
+            </li>
+
+            <li className="flex flex-col justify-between gap-12 rounded-2xl bg-gold p-7 text-night sm:p-9 lg:col-span-7">
+              <div className="flex flex-wrap gap-x-8 gap-y-6 sm:gap-x-12">
+                {[
+                  { icon: Heart, reward: REWARD_LIKE, label: 'per like' },
+                  { icon: UserPlus, reward: REWARD_FOLLOW, label: 'per follow' },
+                ].map(({ icon: Icon, reward, label }) => (
+                  <div key={label}>
+                    <p className="display text-7xl sm:text-9xl">+{reward}</p>
+                    <p className="mt-3 flex items-center gap-2 text-lg font-bold">
+                      <Icon className="size-5" strokeWidth={2.75} aria-hidden />
+                      {label}
+                    </p>
+                  </div>
+                ))}
               </div>
-            </div>
+              <div>
+                <h3 className="display text-2xl sm:text-3xl">2. Earn points</h3>
+                <p className="mt-4 max-w-lg text-lg leading-8 font-medium">
+                  You get one task at a time. Do it on Instagram, come back, and the points land after the check.
+                </p>
+              </div>
+            </li>
+
+            <li className="sunset relative overflow-hidden rounded-2xl p-7 sm:p-9 lg:col-span-12 lg:grid lg:grid-cols-[1fr_1.1fr] lg:items-center lg:gap-14 lg:p-12">
+              <div>
+                <h3 className="display text-3xl sm:text-5xl">3. Get it back</h3>
+                <p className="mt-5 max-w-lg text-lg leading-8 font-medium">
+                  Spend {TASK_CREATE_COST} points and your post or profile goes to everyone else. One task brings up to{' '}
+                  {LIKES_PER_TASK} likes or {FOLLOWS_PER_TASK} follows.
+                </p>
+              </div>
+              <div aria-hidden className="mt-10 grid grid-cols-10 gap-2 sm:gap-3 lg:mt-0">
+                {Array.from({ length: LIKES_PER_TASK }, (_, i) => (
+                  <Heart key={i} className={`h-auto w-full ${i < 13 ? 'fill-night' : ''}`} strokeWidth={2} />
+                ))}
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <section className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-[0.7fr_1fr] lg:px-8 lg:py-28">
+          <h2 className="display text-4xl sm:text-5xl">Before you ask</h2>
+          <div className="space-y-3">
+            {QUESTIONS.map(({ question, answer }) => (
+              <details key={question} className="card group p-6 open:bg-raised">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold [&::-webkit-details-marker]:hidden">
+                  {question}
+                  <Plus className="size-6 shrink-0 text-gold transition-transform group-open:rotate-45" aria-hidden />
+                </summary>
+                <p className="mt-4 max-w-prose leading-7 text-muted">{answer}</p>
+              </details>
+            ))}
           </div>
+        </section>
 
-          <div className="rounded-[2rem] border border-slate-200 bg-slate-950 p-6 shadow-2xl shadow-slate-200">
-            <div className="rounded-[1.5rem] border border-white/10 bg-white/5 p-6">
-              <p className="text-sm font-semibold uppercase tracking-[0.22em] text-sky-200">Platform flow</p>
-              <h2 className="mt-4 text-3xl font-semibold text-white">From effort to growth</h2>
-              <div className="mt-6 space-y-4">
-                <div className="rounded-2xl bg-white/10 p-4">
-                  <p className="text-sm font-semibold text-white">Earn points</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-200">Open a task, follow the instructions, and complete the verification flow to build your balance.</p>
-                </div>
-                <div className="rounded-2xl bg-white/10 p-4">
-                  <p className="text-sm font-semibold text-white">Create requests</p>
-                  <p className="mt-1 text-sm leading-6 text-slate-200">Turn your points into likes or follower requests with clearer forms and cleaner page structure.</p>
-                </div>
-                <div className="rounded-2xl bg-emerald-400/15 p-4 ring-1 ring-emerald-300/20">
-                  <p className="text-sm font-semibold text-emerald-100">Built for readability</p>
-                  <p className="mt-1 text-sm leading-6 text-emerald-50">Light text on dark surfaces, dark text on light surfaces, and less visual clutter across the app.</p>
-                </div>
-              </div>
-            </div>
+        <section className="px-4 pb-16 sm:px-6 lg:px-8">
+          <div className="sunset relative mx-auto max-w-7xl overflow-hidden rounded-3xl px-6 py-16 sm:px-12 lg:py-24">
+            <ExchangeLoop
+              className="animate-orbit absolute top-1/2 -right-32 size-[34rem] -translate-y-1/2 text-night/15 max-sm:hidden"
+              strokeWidth={14}
+            />
+            <h2 className="display relative max-w-3xl text-4xl sm:text-6xl lg:text-7xl">
+              {STARTING_BALANCE} points are waiting for you.
+            </h2>
+            <Link href={startHref} className="btn btn-night btn-lg relative mt-10">
+              {user ? 'Go to dashboard' : 'Create free account'}
+              <ArrowRight className="size-5" aria-hidden />
+            </Link>
           </div>
-        </div>
-      </section>
-
-      <section className="bg-slate-50 py-24">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-3xl font-semibold text-slate-950">How it works</h2>
-            <p className="mt-4 text-base leading-7 text-slate-600">
-              The exchange stays simple: help first, earn points, then use them for your own Instagram growth requests.
-            </p>
-          </div>
-          <div className="mt-14 grid gap-8 md:grid-cols-3">
-            <div className="rounded-[1.75rem] border border-slate-200 bg-white p-8 shadow-sm">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-100">
-                <Heart className="h-7 w-7 text-indigo-700" />
-              </div>
-              <h3 className="mt-6 text-xl font-semibold text-slate-950">1. Earn points</h3>
-              <p className="mt-3 leading-7 text-slate-600">
-                Like or follow other users&apos; profiles via our tasks feed to earn points. Follows give 2 points, likes give 1 point.
-              </p>
-            </div>
-
-            <div className="rounded-[1.75rem] border border-slate-200 bg-white p-8 shadow-sm">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-pink-100">
-                <UserPlus className="h-7 w-7 text-pink-700" />
-              </div>
-              <h3 className="mt-6 text-xl font-semibold text-slate-950">2. Create tasks</h3>
-              <p className="mt-3 leading-7 text-slate-600">
-                Use your earned points to request followers or likes on your own profile. It costs 20 points per request.
-              </p>
-            </div>
-
-            <div className="rounded-[1.75rem] border border-slate-200 bg-white p-8 shadow-sm">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100">
-                <Zap className="h-7 w-7 text-emerald-700" />
-              </div>
-              <h3 className="mt-6 text-xl font-semibold text-slate-950">3. Grow steadily</h3>
-              <p className="mt-3 leading-7 text-slate-600">
-                Watch your profile grow as targeted real users engage back. Fair exchange, zero bots.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+        </section>
+      </main>
 
       <SiteFooter />
     </div>

@@ -24,7 +24,7 @@ InstaExchange is a point-based Instagram engagement exchange. Users complete tas
 | **Server actions** | `src/lib/actions/` | Mutations, auth, business logic |
 | **Domain logic** | `src/lib/validation/` | Instagram URL/username validation |
 | **Constants** | `src/lib/constants/` | Points, routes, cache paths |
-| **Data access** | `src/lib/supabase/` | Browser/server/proxy Supabase clients |
+| **Data access** | `src/lib/supabase/` | Session, service-role and proxy Supabase clients |
 | **Types** | `src/types/` | Shared TypeScript interfaces |
 | **Schema** | `supabase/migrations/` | Postgres DDL and RLS policies |
 
@@ -37,7 +37,7 @@ InstaExchange is a point-based Instagram engagement exchange. Users complete tas
 
 ## Authorization model
 
-Row-Level Security (migration `002_row_level_security.sql`) restricts direct browser access via the anon key. Server actions prefer `SUPABASE_SERVICE_ROLE_KEY` when set.
+The anon key can only read: users see their own row, admins see all, and nobody can read Instagram tokens (migrations `002` and `004`). Every write goes through a server action that checks the signed-in user and then uses `SUPABASE_SERVICE_ROLE_KEY`.
 
 ## Key business rules
 
@@ -47,7 +47,6 @@ Row-Level Security (migration `002_row_level_security.sql`) restricts direct bro
 | Task creation cost | 20 points |
 | Follow reward | 2 points |
 | Like reward | 1 point |
-| Min visit before claim | 2 seconds |
 | Task queue | FIFO — one task at a time per user |
 
 ## What this project is NOT

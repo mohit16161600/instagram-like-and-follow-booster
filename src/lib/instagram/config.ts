@@ -15,19 +15,19 @@ export function getInstagramRedirectUri() {
   return `${base.replace(/\/+$/, '')}/api/instagram/callback`
 }
 
-function getStateSecret() {
-  return (
-    process.env.VERIFICATION_SECRET ??
-    process.env.SUPABASE_SERVICE_ROLE_KEY ??
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??
-    'dev-insecure-state-secret'
-  )
+/** Signs OAuth state and like-verification sessions. Must never fall back to a public value. */
+export function getSigningSecret() {
+  const secret = process.env.VERIFICATION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!secret) {
+    throw new Error('VERIFICATION_SECRET or SUPABASE_SERVICE_ROLE_KEY must be set')
+  }
+  return secret
 }
 
 export function createOAuthState(userId: string) {
   const nonce = randomBytes(16).toString('hex')
   const payload = `${userId}:${nonce}`
-  const sig = createHmac('sha256', getStateSecret()).update(payload).digest('hex')
+  const sig = createHmac('sha256', getSigningSecret()).update(payload).digest('hex')
   return `${Buffer.from(payload).toString('base64url')}.${sig}`
 }
 
@@ -37,7 +37,7 @@ export function parseOAuthState(state: string): { userId: string } | null {
     if (!payloadB64 || !sig) return null
 
     const payload = Buffer.from(payloadB64, 'base64url').toString('utf8')
-    const expected = createHmac('sha256', getStateSecret()).update(payload).digest('hex')
+    const expected = createHmac('sha256', getSigningSecret()).update(payload).digest('hex')
 
     const sigBuffer = Buffer.from(sig, 'hex')
     const expectedBuffer = Buffer.from(expected, 'hex')
@@ -72,12 +72,11 @@ export function buildInstagramOAuthUrl(state: string) {
   return `https://www.facebook.com/${GRAPH_API_VERSION}/dialog/oauth?${params.toString()}`
 }
 
-export async function exchangeCodeForUserToken(code: string) {
+async function requestAccessToken(grant: Record<string, string>) {
   const params = new URLSearchParams({
     client_id: process.env.META_APP_ID!,
     client_secret: process.env.META_APP_SECRET!,
-    redirect_uri: getInstagramRedirectUri(),
-    code,
+    ...grant,
   })
 
   const res = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/oauth/access_token?${params}`)
@@ -91,9 +90,21 @@ export async function exchangeCodeForUserToken(code: string) {
     throw new Error(json.error?.message ?? 'Failed to exchange Instagram authorization code.')
   }
 
+  return { accessToken: json.access_token, expiresIn: json.expires_in }
+}
+
+export async function exchangeCodeForUserToken(code: string) {
+  const shortLived = await requestAccessToken({ redirect_uri: getInstagramRedirectUri(), code })
+
+  // The code only yields a token that lasts a few hours; swap it for the ~60 day one.
+  const longLived = await requestAccessToken({
+    grant_type: 'fb_exchange_token',
+    fb_exchange_token: shortLived.accessToken,
+  })
+
   return {
-    accessToken: json.access_token,
-    expiresIn: json.expires_in ?? 60 * 60 * 24 * 60,
+    accessToken: longLived.accessToken,
+    expiresIn: longLived.expiresIn ?? 60 * 60 * 24 * 60,
   }
 }
 

@@ -7,7 +7,8 @@ Copy `.env.local.example` to `.env.local`. Never commit `.env.local`.
 | Variable | Description |
 |----------|-------------|
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (browser-safe with RLS) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Public anon key (browser-safe once all migrations are applied) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key. Every database write uses it: tasks, points, profile, Instagram connection, admin |
 
 ## Required for real Instagram verification
 
@@ -23,8 +24,7 @@ Without Meta credentials, task verification returns a configuration error — no
 
 | Variable | Description |
 |----------|-------------|
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side key bypassing RLS — required for admin writes |
-| `VERIFICATION_SECRET` | HMAC secret for like-task comment session tokens (auto-generated if omitted) |
+| `VERIFICATION_SECRET` | HMAC secret for like-task comment session tokens and OAuth state (falls back to the service role key) |
 
 ## Example
 
@@ -51,6 +51,5 @@ Add the same variables in **Project Settings → Environment Variables** for Pro
 ## Security
 
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` or `META_APP_SECRET` to client code
-- RLS policies (migration 002) protect data when only the anon key is used
-- Instagram access tokens are stored server-side only (users table, RLS protected)
-- Server actions prefer service role when available
+- The anon key is read-only and cannot read Instagram tokens (migrations 002 and 004)
+- `createServiceClient()` bypasses RLS, so check the signed-in user before using it

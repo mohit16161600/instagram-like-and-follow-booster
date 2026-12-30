@@ -22,7 +22,7 @@ export async function getSystemHealth(): Promise<SystemHealth> {
   let schema: HealthCheck = { ok: false, message: 'Not checked' }
 
   try {
-    const client = await createServiceClient()
+    const client = createServiceClient()
     const { error: usersError } = await client.from('users').select('id').limit(1)
 
     if (usersError) {

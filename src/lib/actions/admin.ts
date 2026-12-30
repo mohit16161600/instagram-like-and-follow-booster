@@ -1,7 +1,7 @@
 'use server'
 
 import { reportProjectIssueWithUserContext } from '@/lib/alerts/report'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 import { CACHE_PATHS, POINTS } from '@/lib/constants/app'
 import { serviceUnavailableMessage } from '@/lib/errors/user-messages'
@@ -28,6 +28,8 @@ export async function updateUserSettings(formData: FormData) {
   const { data: me } = await supabase.from('users').select('role').eq('id', user.id).single()
   if (me?.role !== 'admin') return { error: 'Unauthorized' }
 
+  const admin = createServiceClient()
+
   const userId = formData.get('user_id')
   const action = formData.get('action')
 
@@ -41,7 +43,7 @@ export async function updateUserSettings(formData: FormData) {
 
   if (action === 'ban') {
     const isBanned = formData.get('banned') === 'true'
-    const { error } = await supabase.from('users').update({ banned: !isBanned }).eq('id', userId)
+    const { error } = await admin.from('users').update({ banned: !isBanned }).eq('id', userId)
     if (error) {
       reportAdminFailure('ban', userId, error.message)
       return { error: serviceUnavailableMessage() }
@@ -52,7 +54,7 @@ export async function updateUserSettings(formData: FormData) {
     if (!Number.isFinite(newPoints) || newPoints < 0 || newPoints > POINTS.MAX_ADMIN_ADJUST) {
       return { error: `Points must be a whole number between 0 and ${POINTS.MAX_ADMIN_ADJUST.toLocaleString()}.` }
     }
-    const { error } = await supabase.from('users').update({ points: newPoints }).eq('id', userId)
+    const { error } = await admin.from('users').update({ points: newPoints }).eq('id', userId)
     if (error) {
       reportAdminFailure('points', userId, error.message)
       return { error: serviceUnavailableMessage() }
@@ -62,7 +64,7 @@ export async function updateUserSettings(formData: FormData) {
     if (typeof newEmail !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)) {
       return { error: 'Please enter a valid email address.' }
     }
-    const { error } = await supabase.from('users').update({ email: newEmail }).eq('id', userId)
+    const { error } = await admin.from('users').update({ email: newEmail }).eq('id', userId)
     if (error) {
       reportAdminFailure('email', userId, error.message)
       return { error: serviceUnavailableMessage() }
@@ -76,7 +78,7 @@ export async function updateUserSettings(formData: FormData) {
     if (cleaned && !isValidInstagramUsername(cleaned)) {
       return { error: 'Instagram username can only contain letters, numbers, dots and underscores.' }
     }
-    const { error } = await supabase
+    const { error } = await admin
       .from('users')
       .update({ instagram_username: cleaned || null })
       .eq('id', userId)
@@ -87,7 +89,7 @@ export async function updateUserSettings(formData: FormData) {
   } else if (action === 'role') {
     const newRole = formData.get('role')
     if (newRole === 'admin' || newRole === 'user') {
-      const { error } = await supabase.from('users').update({ role: newRole }).eq('id', userId)
+      const { error } = await admin.from('users').update({ role: newRole }).eq('id', userId)
       if (error) {
         reportAdminFailure('role', userId, error.message)
         return { error: serviceUnavailableMessage() }

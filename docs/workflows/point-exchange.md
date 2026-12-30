@@ -20,7 +20,8 @@
    - User not banned, not task owner, no prior attempt
    - API confirms the action (no timers, no manual proof text)
 7. On success: action approved, points credited, task budget reduced
-8. On failure: action rejected, task locked for that user (no retry)
+8. Action not found: action rejected, task locked for that user (no retry)
+9. Meta/API error: nothing is recorded; the user can retry or skip
 ```
 
 ## Spend flow
@@ -29,9 +30,9 @@
 1. User opens /create-task (needs ≥ 20 points + connected Instagram)
 2. Selects follow or like + Instagram URL (must match connected account for likes)
 3. createTask validates URL and resolves instagram_media_id for like tasks
-4. Optimistic-lock deducts 20 points
-5. Inserts active task with points_cost = 20
-6. Redirect to /tasks-feed?created=1
+4. create_task() deducts 20 points and inserts the task in one transaction
+5. The task starts active with points_cost = 20
+6. Redirect to /dashboard?created=1
 7. Other users see the task in their feed
 ```
 
@@ -42,15 +43,16 @@
 2. API verification fails (not in followers / comment not found)
 3. Action upserted with status = rejected, points_earned = 0
 4. User cannot retry same task (filtered from queue)
-5. Error message shown in TaskCard
+5. /tasks-feed?result=locked shows the outcome above the next task
 ```
 
 ## Point balance integrity
 
 | Scenario | Handling |
 |----------|----------|
-| Parallel task creation | Optimistic-lock on `users.points` |
-| Task insert failure | Points refunded |
+| Parallel task creation | `create_task` only charges when enough points are left |
+| Task insert failure | Transaction rolls back, no points charged |
+| Parallel verification | `complete_task` locks the task row and pays each user once |
 | Verification failure | No points credited; attempt locked |
 | Task fully consumed | `tasks.status = completed` |
 

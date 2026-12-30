@@ -1,63 +1,32 @@
-'use client'
-
-import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
-import { Coins, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
+import { createClient } from '@/lib/supabase/server'
+import { ROUTES } from '@/lib/constants/routes'
 
-export default function UserStats() {
-  const [points, setPoints] = useState<number | null>(null)
-  const [role, setRole] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
+export function UserStatsSkeleton() {
+  return <div className="h-9 w-20 animate-pulse rounded-full bg-raised md:h-14 md:w-full md:rounded-2xl" />
+}
 
-  useEffect(() => {
-    async function fetchUserData() {
-      const supabase = createClient()
-      const { data: { user } } = await supabase.auth.getUser()
-      
-      if (user) {
-        const { data } = await supabase
-          .from('users')
-          .select('points, role')
-          .eq('id', user.id)
-          .single()
-        
-        if (data) {
-          setPoints(data.points)
-          setRole(data.role)
-        }
-      }
-      setLoading(false)
-    }
-
-    fetchUserData()
-  }, [])
-
-  if (loading) {
-    return (
-      <div className="flex items-center gap-3 animate-pulse">
-        <div className="h-9 w-24 rounded-full bg-slate-100" />
-        <div className="h-9 w-24 rounded-full bg-slate-100" />
-      </div>
-    )
-  }
+export default async function UserStats({ userId }: { userId: string }) {
+  const supabase = await createClient()
+  const { data } = await supabase.from('users').select('points, role').eq('id', userId).single()
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="flex items-center rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900 shadow-sm">
-        <Coins className="mr-2 h-4 w-4 text-amber-600" />
-        {points ?? 0} pts
-      </div>
-      
-      {role === 'admin' && (
-        <Link 
-          href="/admin" 
-          className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-medium text-emerald-800 transition hover:border-emerald-300 hover:bg-emerald-100"
+    <>
+      {data?.role === 'admin' && (
+        <Link
+          href={ROUTES.ADMIN}
+          aria-label="Admin panel"
+          className="btn btn-ghost px-2.5 md:order-last md:justify-start md:px-4"
         >
-          <ShieldCheck className="mr-2 h-4 w-4" />
-          Admin Panel
+          <ShieldCheck className="size-4" aria-hidden />
+          <span className="hidden md:inline">Admin</span>
         </Link>
       )}
-    </div>
+      <div className="flex items-center gap-2 rounded-full bg-raised py-1.5 pr-4 pl-2 md:gap-3 md:rounded-2xl md:p-4">
+        <span className="coin size-6 md:size-8" aria-hidden />
+        <span className="display text-base whitespace-nowrap tabular-nums md:text-xl">{data?.points ?? 0} pts</span>
+      </div>
+    </>
   )
 }

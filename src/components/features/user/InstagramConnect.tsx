@@ -1,8 +1,11 @@
 'use client'
 
 import { useState } from 'react'
-import { Instagram, Link2, Loader2, Unlink } from 'lucide-react'
+import { useRouter } from 'next/navigation'
+import { Instagram, Loader2 } from 'lucide-react'
+import ExchangeLoop from '@/components/layout/ExchangeLoop'
 import { getInstagramConnectUrl, disconnectInstagram } from '@/lib/actions/instagram'
+import { formatDate } from '@/lib/format'
 
 type InstagramConnectProps = {
   connected: boolean
@@ -11,6 +14,7 @@ type InstagramConnectProps = {
 }
 
 export default function InstagramConnect({ connected, username, connectedAt }: InstagramConnectProps) {
+  const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
 
@@ -33,67 +37,47 @@ export default function InstagramConnect({ connected, username, connectedAt }: I
     if (result.error) {
       setMessage(result.error)
     } else {
-      setMessage('Instagram disconnected. Reconnect to earn or create verified tasks.')
-      window.location.reload()
+      router.refresh()
     }
     setLoading(false)
   }
 
   return (
-    <div className="rounded-[2rem] border border-violet-200 bg-violet-50/80 p-6">
-      <div className="flex items-start gap-4">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-600 text-white">
-          <Instagram className="h-6 w-6" />
-        </div>
-        <div className="flex-1">
-          <h3 className="text-lg font-semibold text-slate-950">Instagram verification (required)</h3>
-          <p className="mt-2 text-sm leading-6 text-slate-600">
-            Connect a Business or Creator Instagram account linked to a Facebook Page. We use Meta&apos;s Graph API to
-            confirm real follows and comment proofs — not timers.
+    <section className={`relative overflow-hidden rounded-3xl p-6 sm:p-9 ${connected ? 'sunset' : 'border border-line bg-surface'}`}>
+      <ExchangeLoop
+        className={`absolute -top-20 -right-36 size-72 sm:-top-32 sm:-right-44 sm:size-96 ${connected ? 'text-night/15' : 'text-line'}`}
+        strokeWidth={14}
+      />
+      <div className="relative">
+        <span
+          className={`flex size-16 items-center justify-center rounded-full ${connected ? 'bg-night text-gold' : 'sunset'}`}
+        >
+          <Instagram className="size-8" aria-hidden />
+        </span>
+        <h2 className="display mt-6 text-3xl wrap-anywhere sm:text-4xl">
+          {connected ? `@${username}` : 'Connect your Instagram'}
+        </h2>
+        <p className={`mt-3 max-w-lg leading-7 ${connected ? 'font-medium' : 'text-muted'}`}>
+          {connected
+            ? `Connected${connectedAt ? ` since ${formatDate(connectedAt)}` : ''}`
+            : 'You need this to earn points and create tasks. It works with a Business or Creator account that is linked to a Facebook Page.'}
+        </p>
+        <button
+          type="button"
+          onClick={connected ? handleDisconnect : handleConnect}
+          disabled={loading}
+          className={`btn mt-7 ${connected ? 'btn-night' : 'btn-primary btn-lg max-sm:w-full'}`}
+        >
+          {loading && <Loader2 className="size-4 animate-spin" aria-hidden />}
+          {connected ? 'Disconnect' : 'Connect Instagram'}
+        </button>
+
+        {message && (
+          <p role="alert" className="notice notice-error mt-5">
+            {message}
           </p>
-
-          {connected ? (
-            <div className="mt-4 rounded-2xl border border-emerald-200 bg-white p-4">
-              <p className="text-sm font-semibold text-emerald-800">Connected as @{username}</p>
-              {connectedAt && (
-                <p className="mt-1 text-xs text-slate-500">
-                  Since {new Date(connectedAt).toLocaleDateString()}
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="mt-4 rounded-2xl border border-amber-200 bg-white p-4 text-sm text-amber-900">
-              Not connected — you cannot earn points or create verifiable tasks until this is set up.
-            </div>
-          )}
-
-          <div className="mt-4 flex flex-wrap gap-3">
-            {!connected ? (
-              <button
-                type="button"
-                onClick={handleConnect}
-                disabled={loading}
-                className="inline-flex items-center gap-2 rounded-full bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-violet-700 disabled:opacity-60"
-              >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
-                Connect Instagram
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleDisconnect}
-                disabled={loading}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-              >
-                {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
-                Disconnect
-              </button>
-            )}
-          </div>
-
-          {message && <p className="mt-3 text-sm text-rose-600">{message}</p>}
-        </div>
+        )}
       </div>
-    </div>
+    </section>
   )
 }

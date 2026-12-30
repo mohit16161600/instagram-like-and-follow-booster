@@ -1,7 +1,7 @@
 'use server'
 
 import { reportProjectIssueWithUserContext } from '@/lib/alerts/report'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createServiceClient } from '@/lib/supabase/server'
 import {
   instagramUnavailableMessage,
   serviceUnavailableMessage,
@@ -10,7 +10,6 @@ import { revalidatePath } from 'next/cache'
 import {
   CACHE_PATHS,
   POINTS,
-  TASK_QUEUE_BATCH_SIZE,
   TASK_TYPES,
   VERIFICATION_INPUT_MAX_LENGTH,
   type TaskType,
@@ -21,7 +20,9 @@ import {
   getExpectedFollowUsername,
   verifyFollowViaInstagramApi,
   verifyLikeViaCommentApi,
+  type VerificationResult,
 } from '@/lib/instagram/verify'
+import { fetchNextTask } from '@/lib/tasks/queue'
 import { validateTaskTarget } from '@/lib/validation/instagram'
 import { createLikeVerificationSession, parseLikeVerificationSession } from '@/lib/verification/session'
 
@@ -50,64 +51,33 @@ function isInstagramConnected(
   )
 }
 
-async function getCurrentQueueTaskId(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-) {
-  const { data: candidateTasks, error: tasksError } = await supabase
-    .from('tasks')
-    .select('id')
-    .eq('status', 'active')
-    .neq('user_id', userId)
-    .order('created_at', { ascending: true })
-    .limit(TASK_QUEUE_BATCH_SIZE)
-
-  if (tasksError || !candidateTasks?.length) {
-    return null
-  }
-
-  const candidateIds = candidateTasks.map((t) => t.id)
-
-  const { data: existingActions, error: actionsError } = await supabase
-    .from('actions')
-    .select('task_id')
-    .in('task_id', candidateIds)
-    .eq('completed_by_user', userId)
-
-  if (actionsError) {
-    console.error('[tasks/queue] Failed to fetch user actions:', actionsError)
-    return null
-  }
-
-  const attemptedTaskIds = new Set((existingActions ?? []).map((a) => a.task_id))
-  return candidateTasks.find((t) => !attemptedTaskIds.has(t.id))?.id ?? null
-}
-
 function revalidateTaskPaths() {
   revalidatePath(CACHE_PATHS.DASHBOARD)
   revalidatePath(CACHE_PATHS.TASKS_FEED)
   revalidatePath(CACHE_PATHS.CREATE_TASK)
 }
 
-async function rejectAttempt(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  taskId: string,
-  userId: string,
-  message: string,
-  verificationInput = '',
-) {
-  await supabase.from('actions').upsert(
-    {
-      task_id: taskId,
-      completed_by_user: userId,
-      points_earned: 0,
-      status: 'rejected',
-      verification_input: verificationInput.slice(0, VERIFICATION_INPUT_MAX_LENGTH),
-      review_notes: message,
-    },
-    { onConflict: 'task_id,completed_by_user' },
-  )
+/** Closes this task for one user without paying. Never overwrites an existing attempt. */
+async function closeTaskForUser(taskId: string, userId: string, note: string) {
+  const { error } = await createServiceClient()
+    .from('actions')
+    .upsert(
+      { task_id: taskId, completed_by_user: userId, points_earned: 0, status: 'rejected', review_notes: note },
+      { onConflict: 'task_id,completed_by_user', ignoreDuplicates: true },
+    )
+
+  if (error) {
+    reportProjectIssueWithUserContext({
+      category: 'tasks',
+      action: 'closeTaskForUser',
+      detail: error.message,
+      userMessage: serviceUnavailableMessage(),
+      metadata: { taskId },
+    })
+  }
+
   revalidatePath(CACHE_PATHS.TASKS_FEED)
+  return !error
 }
 
 export async function createTask(formData: FormData) {
@@ -149,7 +119,9 @@ export async function createTask(formData: FormData) {
     return { error: targetValidationError }
   }
 
-  let { data: userData } = await supabase
+  const admin = createServiceClient()
+
+  let { data: userData } = await admin
     .from('users')
     .select(
       'email, points, banned, instagram_ig_user_id, instagram_access_token, instagram_username, instagram_token_expires_at',
@@ -162,7 +134,7 @@ export async function createTask(formData: FormData) {
       return { error: 'Your account is missing an email. Please sign out and sign back in.' }
     }
 
-    const { data: insertedUser, error: userInsertError } = await supabase
+    const { data: insertedUser, error: userInsertError } = await admin
       .from('users')
       .upsert({ id: user.id, email: user.email }, { onConflict: 'id', ignoreDuplicates: false })
       .select(
@@ -187,6 +159,14 @@ export async function createTask(formData: FormData) {
     return {
       error:
         'Connect your Instagram Business/Creator account in Profile before creating tasks. This enables real follow/like verification.',
+      requiresInstagram: true,
+    }
+  }
+
+  const tokenExpiresAt = userData.instagram_token_expires_at
+  if (tokenExpiresAt && new Date(tokenExpiresAt) <= new Date()) {
+    return {
+      error: 'Your Instagram connection has expired. Reconnect it in Profile before creating tasks.',
       requiresInstagram: true,
     }
   }
@@ -222,42 +202,20 @@ export async function createTask(formData: FormData) {
     return { error: 'You need to earn at least 20 points before requesting followers or likes.' }
   }
 
-  const { data: deductedRow, error: deductError } = await supabase
-    .from('users')
-    .update({ points: userData.points - pointsCost })
-    .eq('id', user.id)
-    .eq('points', userData.points)
-    .select('points')
-    .maybeSingle()
-
-  if (deductError || !deductedRow) {
-    reportProjectIssueWithUserContext({
-      category: 'tasks',
-      action: 'createTask/deduct-points',
-      detail: deductError?.message ?? 'Optimistic lock failed while deducting points.',
-      userMessage: serviceUnavailableMessage(),
-    })
-    return { error: serviceUnavailableMessage() }
-  }
-
-  const { error: taskError } = await supabase.from('tasks').insert({
-    user_id: user.id,
-    task_type: taskType,
-    instagram_link: parsedUrl.toString(),
-    instagram_media_id: instagramMediaId,
-    points_cost: pointsCost,
-    status: 'active',
+  // Charges the points and inserts the task in one transaction (migration 004).
+  const { data: newTaskId, error: taskError } = await admin.rpc('create_task', {
+    p_user_id: user.id,
+    p_task_type: taskType,
+    p_instagram_link: parsedUrl.toString(),
+    p_media_id: instagramMediaId,
+    p_cost: pointsCost,
   })
 
-  if (taskError) {
-    await supabase
-      .from('users')
-      .update({ points: deductedRow.points + pointsCost })
-      .eq('id', user.id)
+  if (taskError || !newTaskId) {
     reportProjectIssueWithUserContext({
       category: 'tasks',
       action: 'createTask/insert',
-      detail: taskError.message,
+      detail: taskError?.message ?? 'Points or ban status changed while creating the task.',
       userMessage: serviceUnavailableMessage(),
       metadata: { taskType, instagramLink: parsedUrl.toString() },
     })
@@ -290,7 +248,7 @@ export async function beginTaskVerification(taskId: string) {
     return { error: instagramUnavailableMessage() }
   }
 
-  const { data: profile } = await supabase
+  const { data: profile } = await createServiceClient()
     .from('users')
     .select('instagram_username, instagram_ig_user_id, instagram_access_token, banned')
     .eq('id', user.id)
@@ -307,38 +265,14 @@ export async function beginTaskVerification(taskId: string) {
     }
   }
 
-  const currentQueueTaskId = await getCurrentQueueTaskId(supabase, user.id)
-  if (!currentQueueTaskId || currentQueueTaskId !== taskId) {
+  // next_task only returns active tasks whose owner can be verified against.
+  const { data: task } = await fetchNextTask(supabase)
+  if (task?.id !== taskId) {
     revalidatePath(CACHE_PATHS.TASKS_FEED)
     return { unavailable: true }
-  }
-
-  const { data: task, error } = await supabase
-    .from('tasks')
-    .select('id, status, points_cost, task_type, instagram_link, instagram_media_id, user_id')
-    .eq('id', taskId)
-    .single()
-
-  if (error || !task || task.status !== 'active' || task.points_cost <= 0) {
-    revalidatePath(CACHE_PATHS.TASKS_FEED)
-    return { unavailable: true }
-  }
-
-  const { data: owner } = await supabase
-    .from('users')
-    .select('instagram_ig_user_id, instagram_access_token, instagram_username')
-    .eq('id', task.user_id)
-    .single()
-
-  if (!isInstagramConnected(owner)) {
-    return { error: 'Task creator has not connected Instagram. This task cannot be verified yet.' }
   }
 
   if (task.task_type === 'like') {
-    if (!task.instagram_media_id) {
-      return { error: 'This like task is missing media metadata and cannot be verified.' }
-    }
-
     const { code, sessionToken } = createLikeVerificationSession(taskId, user.id)
     return {
       success: true,
@@ -377,7 +311,9 @@ export async function verifyTaskCompletion(taskId: string, sessionToken = '') {
     return { error: instagramUnavailableMessage() }
   }
 
-  const { data: completer } = await supabase
+  const admin = createServiceClient()
+
+  const { data: completer } = await admin
     .from('users')
     .select('instagram_username, instagram_ig_user_id, instagram_access_token, banned')
     .eq('id', user.id)
@@ -391,12 +327,12 @@ export async function verifyTaskCompletion(taskId: string, sessionToken = '') {
     return { error: 'Connect Instagram in Profile first.', requiresInstagram: true }
   }
 
-  const currentQueueTaskId = await getCurrentQueueTaskId(supabase, user.id)
-  if (currentQueueTaskId && currentQueueTaskId !== taskId) {
+  const { data: nextTask } = await fetchNextTask(supabase)
+  if (nextTask && nextTask.id !== taskId) {
     return { error: 'Complete the current task in the queue first.' }
   }
 
-  const { data: task, error: taskError } = await supabase
+  const { data: task, error: taskError } = await admin
     .from('tasks')
     .select('id, user_id, task_type, instagram_link, instagram_media_id, points_cost, status')
     .eq('id', taskId)
@@ -416,7 +352,7 @@ export async function verifyTaskCompletion(taskId: string, sessionToken = '') {
     return { unavailable: true, error: 'This task has already been completed.' }
   }
 
-  const { data: existingAction } = await supabase
+  const { data: existingAction } = await admin
     .from('actions')
     .select('id, status')
     .eq('task_id', taskId)
@@ -427,7 +363,7 @@ export async function verifyTaskCompletion(taskId: string, sessionToken = '') {
     return { error: 'You have already attempted this task.' }
   }
 
-  const { data: owner } = await supabase
+  const { data: owner } = await admin
     .from('users')
     .select('instagram_ig_user_id, instagram_access_token, instagram_username')
     .eq('id', task.user_id)
@@ -438,7 +374,7 @@ export async function verifyTaskCompletion(taskId: string, sessionToken = '') {
   }
 
   let verificationProof = ''
-  let verificationError: string | null = null
+  let failure: Extract<VerificationResult, { verified: false }> | null = null
 
   if (task.task_type === 'follow') {
     const expectedUsername = getExpectedFollowUsername(task.instagram_link)
@@ -455,7 +391,7 @@ export async function verifyTaskCompletion(taskId: string, sessionToken = '') {
     })
 
     if (!result.verified) {
-      verificationError = result.error
+      failure = result
     } else {
       verificationProof = `follow:${expectedUsername}:by:${completer.instagram_username}`
     }
@@ -477,7 +413,7 @@ export async function verifyTaskCompletion(taskId: string, sessionToken = '') {
     })
 
     if (!result.verified) {
-      verificationError = result.error
+      failure = result
     } else {
       verificationProof = `like:${task.instagram_media_id}:code:${session.code}`
     }
@@ -485,59 +421,68 @@ export async function verifyTaskCompletion(taskId: string, sessionToken = '') {
     return { error: 'Unknown task type.' }
   }
 
-  if (verificationError) {
-    await rejectAttempt(supabase, taskId, user.id, verificationError, verificationProof)
-    return { error: verificationError }
+  if (failure) {
+    if (failure.reason === 'token_expired') {
+      // next_task skips owners with an expired token until they reconnect.
+      await admin
+        .from('users')
+        .update({ instagram_token_expires_at: new Date().toISOString() })
+        .eq('id', task.user_id)
+      revalidatePath(CACHE_PATHS.TASKS_FEED)
+      return { unavailable: true, error: failure.error }
+    }
+
+    if (failure.reason === 'not_done') {
+      await closeTaskForUser(taskId, user.id, failure.error)
+      return { locked: true, error: failure.error }
+    }
+
+    return { error: failure.error }
   }
 
-  const reward = Math.min(getTaskReward(task.task_type), task.points_cost)
-  if (reward <= 0) {
+  // Records the action, pays the user and reduces the budget in one transaction (migration 004).
+  const { data: reward, error: completeError } = await admin.rpc('complete_task', {
+    p_task_id: taskId,
+    p_user_id: user.id,
+    p_reward: getTaskReward(task.task_type),
+    p_proof: verificationProof.slice(0, VERIFICATION_INPUT_MAX_LENGTH),
+  })
+
+  if (completeError) {
+    reportProjectIssueWithUserContext({
+      category: 'tasks',
+      action: 'verifyTaskCompletion/complete',
+      detail: completeError.message,
+      userMessage: serviceUnavailableMessage(),
+      metadata: { taskId },
+    })
+    return { error: serviceUnavailableMessage() }
+  }
+
+  if (!reward) {
     revalidatePath(CACHE_PATHS.TASKS_FEED)
     return { unavailable: true, error: 'This task has already been completed.' }
   }
 
-  const { error: actionError } = await supabase.from('actions').upsert(
-    {
-      task_id: taskId,
-      completed_by_user: user.id,
-      points_earned: reward,
-      status: 'approved',
-      verification_input: verificationProof.slice(0, VERIFICATION_INPUT_MAX_LENGTH),
-      review_notes: 'Verified via Instagram Graph API',
-    },
-    { onConflict: 'task_id,completed_by_user' },
-  )
-
-  if (actionError) {
-    return { error: 'Failed to record action.' }
-  }
-
-  const { data: userData } = await supabase.from('users').select('points').eq('id', user.id).single()
-  const currentPoints = userData?.points ?? 0
-
-  const { error: userUpdateError } = await supabase
-    .from('users')
-    .update({ points: currentPoints + reward })
-    .eq('id', user.id)
-
-  if (userUpdateError) {
-    return { error: 'Task was verified, but points could not be added.' }
-  }
-
-  const remainingPoints = Math.max(task.points_cost - reward, 0)
-
-  const { error: taskUpdateError } = await supabase
-    .from('tasks')
-    .update({
-      points_cost: remainingPoints,
-      status: remainingPoints === 0 ? 'completed' : 'active',
-    })
-    .eq('id', taskId)
-
-  if (taskUpdateError) {
-    return { error: 'Task was verified, but the task balance could not be updated.' }
-  }
-
   revalidateTaskPaths()
   return { success: true, reward }
+}
+
+/** Moves the user past the current task, e.g. when it cannot be verified. No points. */
+export async function skipTask(taskId: string) {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) return { error: 'Not authenticated' }
+
+  const { data: nextTask } = await fetchNextTask(supabase)
+  if (nextTask?.id !== taskId) {
+    revalidatePath(CACHE_PATHS.TASKS_FEED)
+    return { success: true }
+  }
+
+  const closed = await closeTaskForUser(taskId, user.id, 'Skipped by user')
+  return closed ? { success: true } : { error: serviceUnavailableMessage() }
 }
