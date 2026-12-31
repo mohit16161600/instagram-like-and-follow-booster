@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CheckCircle2, CircleAlert, Heart, Lock, UserPlus } from 'lucide-react'
 import { reportSystemIssue } from '@/lib/alerts/report'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getSessionUser } from '@/lib/supabase/server'
 import ExchangeLoop from '@/components/layout/ExchangeLoop'
 import TaskCard from '@/components/features/tasks/TaskCard'
 import { POINTS } from '@/lib/constants/app'
@@ -24,7 +24,7 @@ type TasksFeedPageProps = {
 
 export default async function TasksFeedPage({ searchParams }: TasksFeedPageProps) {
   const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const user = await getSessionUser()
   const params = await searchParams
 
   if (!user) return null

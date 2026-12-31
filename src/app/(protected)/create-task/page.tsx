@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { CircleAlert } from 'lucide-react'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getSessionUser } from '@/lib/supabase/server'
 import CreateTaskForm from '@/components/features/tasks/CreateTaskForm'
 import { POINTS } from '@/lib/constants/app'
 import { ROUTES } from '@/lib/constants/routes'
@@ -10,9 +10,7 @@ export const metadata: Metadata = { title: 'Create task' }
 
 export default async function CreateTaskPage() {
   const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser()
 
   if (!user) return null
 

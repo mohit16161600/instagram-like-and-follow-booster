@@ -13,9 +13,15 @@
 1. Add an entry to `GUIDES` in `src/lib/guides.ts`.
 2. Create `src/app/(site)/guides/<slug>/page.tsx`. Copy an existing one.
 
-The sitemap, the guides list, the home page and the structured data update themselves.
+The sitemap, the guides list and the structured data update themselves. The home page shows the first four entries, so put the most searched ones first.
+
+Pick topics people really search for: type the start of a question into Google and read the suggestions.
 
 When you change a guide, change its `updated` date too. Do not change the date without changing the text.
+
+## Search Console
+
+The sitemap is `https://insta.mohitkoli.in/sitemap.xml`. Submit it once under Sitemaps, only after the pages are live. Google reads it again by itself, so new guides do not need a new submit. For a new guide, paste its address into URL inspection and press Request indexing.
 
 ## Rules
 

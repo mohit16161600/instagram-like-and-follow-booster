@@ -48,6 +48,8 @@ META_APP_SECRET=your-meta-app-secret
 
 Add the same variables in **Project Settings → Environment Variables** for Production, Preview, and Development.
 
+`vercel.json` runs the server code in Seoul (`icn1`) because the Supabase database is there. Every page reads the database several times, so if the database moves, move this too.
+
 ## Security
 
 - Never expose `SUPABASE_SERVICE_ROLE_KEY` or `META_APP_SECRET` to client code

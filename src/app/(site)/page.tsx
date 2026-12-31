@@ -7,7 +7,7 @@ import ExchangeLoop from '@/components/layout/ExchangeLoop'
 import JsonLd from '@/components/layout/JsonLd'
 import { APP_NAME, POINTS, SITE_URL } from '@/lib/constants/app'
 import { ROUTES } from '@/lib/constants/routes'
-import { guidePath } from '@/lib/guides'
+import { guidePath, GUIDES } from '@/lib/guides'
 
 const { STARTING_BALANCE, REWARD_FOLLOW, REWARD_LIKE, TASK_CREATE_COST } = POINTS
 const LIKES_PER_TASK = TASK_CREATE_COST / REWARD_LIKE
@@ -89,11 +89,12 @@ export default function Home() {
       <section className="mx-auto grid max-w-7xl items-center gap-6 px-4 pt-10 pb-16 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:px-8 lg:pt-4 lg:pb-20">
         <div className="animate-rise">
           <h1 className="display text-[2.6rem] sm:text-7xl xl:text-[5.25rem]">
+            <span className="mb-5 block text-lg tracking-normal sm:text-2xl">Free Instagram like exchange</span>{' '}
             <span className="block">Give a like.</span> <span className="block text-gold">Get one back.</span>
           </h1>
           <p className="mt-7 max-w-xl text-lg leading-8 text-muted sm:text-xl sm:leading-9">
-            {APP_NAME} is a free Instagram like exchange. Like and follow other creators to earn points. Spend the points
-            and other creators do the same for you.
+            Like and follow other creators on {APP_NAME} to earn points. Spend the points and other creators do the same
+            for you.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3">
             <AuthSwitch
@@ -228,7 +229,11 @@ export default function Home() {
 
       <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6 lg:px-8 lg:pb-28">
         <h2 className="display text-4xl sm:text-5xl">Get more likes on your own, too</h2>
-        <GuideList />
+        <GuideList guides={GUIDES.slice(0, 4)} />
+        <Link href={ROUTES.GUIDES} className="btn btn-secondary btn-lg mt-8">
+          All guides
+          <ArrowRight className="size-5" aria-hidden />
+        </Link>
       </section>
 
       <section className="px-4 pb-16 sm:px-6 lg:px-8">

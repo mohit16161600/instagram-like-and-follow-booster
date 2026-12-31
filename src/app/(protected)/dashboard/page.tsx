@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { ArrowRight, CheckCircle2, CircleAlert, CirclePlus, Heart, UserPlus } from 'lucide-react'
 import PointsChart from '@/components/features/user/PointsChart'
 import ExchangeLoop from '@/components/layout/ExchangeLoop'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getSessionUser } from '@/lib/supabase/server'
 import { POINTS } from '@/lib/constants/app'
 import { ROUTES } from '@/lib/constants/routes'
 import { dayKey, formatDate, lastDays } from '@/lib/format'
@@ -20,9 +20,7 @@ type DashboardPageProps = {
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
   const supabase = await createClient()
   const params = await searchParams
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser()
 
   if (!user) return null
 

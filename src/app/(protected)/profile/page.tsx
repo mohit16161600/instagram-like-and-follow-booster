@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { createClient, getSessionUser } from '@/lib/supabase/server'
 import { updateProfile } from '@/lib/actions/profile'
 import InstagramConnect from '@/components/features/user/InstagramConnect'
 import { ROUTES } from '@/lib/constants/routes'
@@ -21,9 +21,7 @@ async function saveProfile(formData: FormData) {
 export default async function ProfilePage({ searchParams }: ProfilePageProps) {
   const supabase = await createClient()
   const params = await searchParams
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser()
 
   if (!user) return null
 

@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/supabase/server'
 import ConfirmSignOutButton from '@/components/layout/ConfirmSignOutButton'
 import Logo from '@/components/layout/Logo'
 import NavLinks from '@/components/layout/NavLinks'
@@ -8,10 +8,7 @@ import { ROUTES } from '@/lib/constants/routes'
 
 /** A top bar on phones, the same element is the left sidebar from `md` up. */
 export default async function Header() {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  const user = await getSessionUser()
 
   if (!user) {
     return null

@@ -1,6 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 import { cookies } from 'next/headers'
+import { cache } from 'react'
 
 /** Server Supabase client — uses anon key + user session cookies (correct for auth OTP). */
 export async function createClient() {
@@ -30,6 +31,17 @@ export async function createClient() {
     },
   })
 }
+
+/**
+ * Signed-in user for pages that only read. Checks the token's signature here instead of
+ * asking Supabase each time, so a signed-out token still reads until it expires.
+ * Actions that write must use `auth.getUser()`.
+ */
+export const getSessionUser = cache(async () => {
+  const supabase = await createClient()
+  const { data } = await supabase.auth.getClaims()
+  return data ? { id: data.claims.sub, email: data.claims.email } : null
+})
 
 /**
  * Bypasses RLS — the only client allowed to write. It carries no user session,

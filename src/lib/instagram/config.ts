@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'crypto'
 
-const GRAPH_API_VERSION = 'v21.0'
+const GRAPH_API_VERSION = 'v25.0'
 
 export function isInstagramApiConfigured() {
   return Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET)

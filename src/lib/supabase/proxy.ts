@@ -24,29 +24,29 @@ export async function updateSession(request: NextRequest) {
     }
   )
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // Refreshes an expired session, then checks the token's signature without a trip to Supabase.
+  const { data } = await supabase.auth.getClaims()
+  const userId = data?.claims.sub
 
   const pathname = request.nextUrl.pathname
 
-  if (!user && isProtectedRoute(pathname)) {
+  if (!userId && isProtectedRoute(pathname)) {
     const url = request.nextUrl.clone()
     url.pathname = ROUTES.LOGIN
     return NextResponse.redirect(url)
   }
 
-  if (user && isAuthRoute(pathname)) {
+  if (userId && isAuthRoute(pathname)) {
     const url = request.nextUrl.clone()
     url.pathname = ROUTES.DASHBOARD
     return NextResponse.redirect(url)
   }
 
-  if (user && pathname.startsWith(ROUTES.ADMIN)) {
+  if (userId && pathname.startsWith(ROUTES.ADMIN)) {
     const { data: userRecord } = await supabase
       .from('users')
       .select('role')
-      .eq('id', user.id)
+      .eq('id', userId)
       .single()
 
     if (!userRecord || userRecord.role !== 'admin') {
