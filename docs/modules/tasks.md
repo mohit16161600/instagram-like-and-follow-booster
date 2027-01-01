@@ -9,7 +9,7 @@ Core exchange loop: earn points by completing others' tasks, spend points to cre
 ### Earn points (`/tasks-feed`)
 
 - Shows one task at a time (FIFO queue)
-- User presses Start, opens Instagram, does the task, then presses Verify
+- User presses Start, opens Instagram, does the task and comes back; the check then starts by itself
 - The like or follower count must have gone up since Start (see `docs/workflows/point-exchange.md`)
 - Failed and skipped tasks are recorded as `actions.status = 'rejected'`
 
@@ -29,7 +29,7 @@ Core exchange loop: earn points by completing others' tasks, spend points to cre
 | `src/lib/validation/instagram.ts` | Username check, post code from a link |
 | `src/lib/constants/app.ts` | Point values and limits |
 | `src/components/features/tasks/TaskQueue.tsx` | The current task and the popup |
-| `src/components/features/tasks/TaskCard.tsx` | Start, Open Instagram, Verify, Skip |
+| `src/components/features/tasks/TaskCard.tsx` | Start, Open Instagram, automatic check on return, Skip |
 | `src/app/(protected)/tasks-feed/page.tsx` | Feed page (server) |
 | `src/app/(protected)/create-task/page.tsx` | Create form (client) |
 

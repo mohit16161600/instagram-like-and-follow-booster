@@ -24,7 +24,7 @@ const QUESTIONS: { question: string; answer: string; more?: { href: string; labe
   {
     question: 'How is a like or follow checked?',
     answer:
-      'We read the like or follower count before you start and again when you press Verify. If it went up, you get the points. Instagram does not tell apps who did it, so one member at a time gets each task.',
+      'We read the like or follower count before you start and again when you come back. If it went up, you get the points. Instagram does not tell apps who did it, so one member at a time gets each task.',
   },
   {
     question: 'What if a check fails?',

@@ -11,7 +11,7 @@ Instagram tells apps how many likes or followers there are, never who they are. 
    - claim_task() reserves the post or profile for 5 minutes
    - the current like or follower count is stored as the baseline
 4. Open Instagram → the user likes or follows
-5. Verify → verifyTaskCompletion()
+5. The user comes back to the page → verifyTaskCompletion() runs without a button
    - reads the count again, up to 3 times with 3 seconds in between
    - count went up: points credited, task budget reduced, next task
    - count did not go up: action rejected, popup "Not confirmed", next task
@@ -21,7 +21,7 @@ Instagram tells apps how many likes or followers there are, never who they are. 
 |----------------------|--------|
 | Someone else is on the same post or profile | They get another task; this one comes back later |
 | The 5 minutes ran out | Popup; the user can press Start again with a new baseline |
-| Meta does not answer | Nothing is recorded, the operator is alerted, the user can retry or skip |
+| Meta does not answer | Nothing is recorded, the operator is alerted, the user can press Check again or skip |
 | Post deleted, account renamed or count hidden | The task is closed for that user without points |
 
 ## Spend flow

@@ -10,14 +10,14 @@ import { ROUTES } from '@/lib/constants/routes'
 import { fetchNextTask } from '@/lib/tasks/queue'
 
 export const dynamic = 'force-dynamic'
-/** Verifying reads the count up to three times with pauses in between. */
+/** A check reads the count up to three times with pauses in between. */
 export const maxDuration = 60
 export const metadata: Metadata = { title: 'Earn points' }
 
 const RULES = [
   { icon: UserPlus, title: 'Follow', text: `${POINTS.REWARD_FOLLOW} points each. The follower count has to go up.` },
   { icon: Heart, title: 'Like', text: `${POINTS.REWARD_LIKE} point each. The like count has to go up.` },
-  { icon: Lock, title: 'One try', text: 'If the count did not go up, that task is gone for you. Finish it before you verify.' },
+  { icon: Lock, title: 'One try', text: 'If the count did not go up, that task is gone for you. Finish it before you come back.' },
 ]
 
 export default async function TasksFeedPage() {
@@ -44,7 +44,7 @@ export default async function TasksFeedPage() {
     <div className="space-y-6">
       <div>
         <h1 className="display text-4xl sm:text-5xl">Earn points</h1>
-        <p className="mt-3 text-lg text-muted">Do the task, then verify it to get your points.</p>
+        <p className="mt-3 text-lg text-muted">Do the task and come back. We check it and add your points.</p>
       </div>
 
       {profile && !profile.instagram_username && (

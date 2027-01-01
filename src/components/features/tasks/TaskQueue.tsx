@@ -18,7 +18,7 @@ type TaskQueueProps = {
 export default function TaskQueue({ task, username, children }: TaskQueueProps) {
   const [message, setMessage] = useState<TaskMessage | null>(null)
 
-  // The member is down at the Verify button when the next task arrives, so show it from the top.
+  // The member may have scrolled down when the next task arrives, so show it from the top.
   const taskId = task?.id
   const shownTaskId = useRef(taskId)
   useEffect(() => {
