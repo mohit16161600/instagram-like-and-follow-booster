@@ -1,64 +1,57 @@
 # Point Exchange Workflow
 
-## Earn flow (API-verified)
+Instagram tells apps how many likes or followers there are, never who they are. So a task is checked by count: the server reads it before the member acts and again after.
+
+## Earn flow
 
 ```
-1. User connects Instagram (Business/Creator + Facebook Page) on Profile
-   - OAuth stores instagram_ig_user_id + access token
-2. User opens /tasks-feed → sees current task
-3. Clicks "Start verification" → beginTaskVerification()
-   - Like tasks: server returns a unique comment code to post on the target
-   - Follow tasks: user opens the target profile on Instagram
-4. User completes the real action on Instagram:
-   - Follow: follow the task owner's profile
-   - Like: like the post AND comment the unique code on that post
-5. User clicks "Verify completion" → verifyTaskCompletion()
-   - Follow: Meta Graph API scans task owner's followers for completer's IG user ID
-   - Like: Meta Graph API scans post comments for the unique code from completer
-6. Server validates:
-   - Both parties have connected Instagram
-   - User not banned, not task owner, no prior attempt
-   - API confirms the action (no timers, no manual proof text)
-7. On success: action approved, points credited, task budget reduced
-8. Action not found: action rejected, task locked for that user (no retry)
-9. Meta/API error: nothing is recorded; the user can retry or skip
+1. User saves their Instagram username on /profile (nothing to connect)
+2. /tasks-feed shows one task, the head of their queue (next_task)
+3. Start → beginTaskVerification()
+   - claim_task() reserves the post or profile for 5 minutes
+   - the current like or follower count is stored as the baseline
+4. Open Instagram → the user likes or follows
+5. Verify → verifyTaskCompletion()
+   - reads the count again, up to 3 times with 3 seconds in between
+   - count went up: points credited, task budget reduced, next task
+   - count did not go up: action rejected, popup "Not confirmed", next task
 ```
+
+| What else can happen | Result |
+|----------------------|--------|
+| Someone else is on the same post or profile | They get another task; this one comes back later |
+| The 5 minutes ran out | Popup; the user can press Start again with a new baseline |
+| Meta does not answer | Nothing is recorded, the operator is alerted, the user can retry or skip |
+| Post deleted, account renamed or count hidden | The task is closed for that user without points |
 
 ## Spend flow
 
 ```
-1. User opens /create-task (needs ≥ 20 points + connected Instagram)
-2. Selects follow or like + Instagram URL (must match connected account for likes)
-3. createTask validates URL and resolves instagram_media_id for like tasks
+1. User opens /create-task (needs 20 points and a saved username)
+2. Follow: the link is built from their username. Like: they paste a link to their own post
+3. createTask reads the count once, which proves it can be checked later
 4. create_task() deducts 20 points and inserts the task in one transaction
-5. The task starts active with points_cost = 20
-6. Redirect to /dashboard?created=1
-7. Other users see the task in their feed
+5. The task goes from member to member until its points are used up
 ```
 
-## Rejection flow
+The username is locked while the user has active tasks, because likes are looked up under it.
 
-```
-1. User claims without completing the action on Instagram
-2. API verification fails (not in followers / comment not found)
-3. Action upserted with status = rejected, points_earned = 0
-4. User cannot retry same task (filtered from queue)
-5. /tasks-feed?result=locked shows the outcome above the next task
-```
+## Known limits
+
+- **It cannot tell who acted.** Another person liking the same post within those minutes counts as a success. Someone unliking in the same minutes can make a real like fail.
+- **It cannot tell which account was used,** or notice a like that is taken back after the points were paid.
+- **Accounts that want likes or followers must be Business or Creator accounts.** Meta does not return counts of personal accounts. Earning works from any account.
+- **Meta's hourly limit** is about 200 calls for one token. A task takes two to four.
 
 ## Point balance integrity
 
 | Scenario | Handling |
 |----------|----------|
 | Parallel task creation | `create_task` only charges when enough points are left |
-| Task insert failure | Transaction rolls back, no points charged |
+| Two members start the same post | `task_claims.instagram_link` is unique, so one of them gets it |
+| One member starts two tasks | `task_claims.user_id` is the primary key, so the older claim is dropped |
 | Parallel verification | `complete_task` locks the task row and pays each user once |
-| Verification failure | No points credited; attempt locked |
+| Two tasks for the same post | A user who was paid for one is not offered the other |
 | Task fully consumed | `tasks.status = completed` |
 
-## Meta app requirements
-
-- `META_APP_ID` and `META_APP_SECRET` must be set
-- Redirect URI: `{NEXT_PUBLIC_APP_URL}/api/instagram/callback`
-- Instagram Graph API product enabled on the Meta app
-- Users need Instagram Business or Creator accounts linked to a Facebook Page
+Setup of the Meta token: `docs/deployment/environment.md`.

@@ -15,8 +15,7 @@ export default function AuthLayout({
           Your first {POINTS.STARTING_BALANCE} points are free.
         </p>
         <p className="relative mt-6 max-w-md text-lg leading-8 font-medium">
-          Enough to put {Math.floor(POINTS.STARTING_BALANCE / POINTS.TASK_CREATE_COST)} of your own tasks in front of
-          other creators.
+          Enough to put your first task in front of other creators.
         </p>
       </aside>
       <div className="flex flex-col justify-center px-4 py-12 sm:px-10">

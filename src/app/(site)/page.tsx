@@ -22,24 +22,24 @@ const TICKER = [
 
 const QUESTIONS: { question: string; answer: string; more?: { href: string; label: string } }[] = [
   {
-    question: 'How is a like checked?',
+    question: 'How is a like or follow checked?',
     answer:
-      'Instagram does not show apps who liked a post. So you like the post and also comment a one-time code on it. We look for that comment.',
+      'We read the like or follower count before you start and again when you press Verify. If it went up, you get the points. Instagram does not tell apps who did it, so one member at a time gets each task.',
   },
   {
     question: 'What if a check fails?',
     answer:
-      'If the action is not there, the task is locked for you and pays nothing. If Instagram itself has a problem, nothing is locked and you can try again or skip.',
+      'If the count did not go up, the task pays nothing and you get the next one. If Instagram itself has a problem, you keep the task and can try again or skip.',
   },
   {
     question: 'Do I need a Business or Creator account?',
     answer:
-      'Yes, linked to a Facebook Page. Instagram does not let apps check personal accounts. Switching is free.',
-    more: { href: guidePath('instagram-professional-account'), label: 'How to switch and link a Page' },
+      'Only to get likes or followers, because Instagram does not show apps the counts of personal accounts. Switching is free. To earn points, any account works.',
+    more: { href: guidePath('instagram-professional-account'), label: 'How to switch' },
   },
   {
     question: 'Do you need my Instagram password?',
-    answer: 'No. You log in on Facebook’s own page, and we never see your password. You can disconnect at any time.',
+    answer: 'No. You only type your username. Never give your password to a site like this one.',
     more: { href: ROUTES.PRIVACY, label: 'What we store' },
   },
   {
@@ -158,9 +158,9 @@ export default function Home() {
               </span>
             </div>
             <div>
-              <h3 className="display text-2xl sm:text-3xl">1. Connect Instagram</h3>
+              <h3 className="display text-2xl sm:text-3xl">1. Add your username</h3>
               <p className="mt-4 text-lg leading-8 text-muted">
-                Link a Business or Creator account. We use it to check that every task was really done.
+                No password and nothing to connect. To get likes or followers, use a Business or Creator account.
               </p>
             </div>
           </li>

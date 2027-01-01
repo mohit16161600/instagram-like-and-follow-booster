@@ -32,7 +32,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminPageProp
 
   let usersQuery = supabase
     .from('users')
-    .select('id, email, instagram_username, instagram_ig_user_id, points, role, banned')
+    .select('id, email, instagram_username, points, role, banned')
     .order('created_at', { ascending: false })
     .limit(ADMIN_USER_LIST_LIMIT)
   if (q) usersQuery = usersQuery.or(`email.ilike."%${q}%",instagram_username.ilike."%${q}%"`)
@@ -43,7 +43,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminPageProp
   const [
     health,
     { count: usersCount, error: usersCountError },
-    { count: connectedCount },
+    { count: withUsernameCount },
     { count: bannedCount },
     { count: tasksCount },
     { count: actionsCount },
@@ -53,7 +53,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminPageProp
   ] = await Promise.all([
     getSystemHealth(),
     countOf('users'),
-    countOf('users').not('instagram_ig_user_id', 'is', null),
+    countOf('users').not('instagram_username', 'is', null),
     countOf('users').eq('banned', true),
     countOf('tasks'),
     countOf('actions'),
@@ -72,7 +72,7 @@ export default async function AdminDashboardPage({ searchParams }: AdminPageProp
 
   const stats = [
     { label: 'Users', value: usersCount },
-    { label: 'Instagram connected', value: connectedCount },
+    { label: 'With Instagram username', value: withUsernameCount },
     { label: 'Banned', value: bannedCount },
     { label: 'Tasks created', value: tasksCount },
     { label: 'Verifications', value: actionsCount },
@@ -150,21 +150,16 @@ export default async function AdminDashboardPage({ searchParams }: AdminPageProp
                         </AdminFieldForm>
                       </td>
                       <td className="px-5 py-3">
-                        <div className="flex items-center gap-2">
-                          <AdminFieldForm userId={u.id} action="instagram_username">
-                            <input
-                              type="text"
-                              name="instagram_username"
-                              aria-label={`Instagram username of ${u.email}`}
-                              defaultValue={u.instagram_username ?? ''}
-                              placeholder="Not set"
-                              className="field w-40"
-                            />
-                          </AdminFieldForm>
-                          {u.instagram_ig_user_id && (
-                            <span className="badge bg-gold text-night">Connected</span>
-                          )}
-                        </div>
+                        <AdminFieldForm userId={u.id} action="instagram_username">
+                          <input
+                            type="text"
+                            name="instagram_username"
+                            aria-label={`Instagram username of ${u.email}`}
+                            defaultValue={u.instagram_username ?? ''}
+                            placeholder="Not set"
+                            className="field w-40"
+                          />
+                        </AdminFieldForm>
                       </td>
                       <td className="px-5 py-3">
                         <AdminFieldForm userId={u.id} action="points">

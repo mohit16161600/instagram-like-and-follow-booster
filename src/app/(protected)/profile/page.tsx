@@ -2,13 +2,12 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { createClient, getSessionUser } from '@/lib/supabase/server'
 import { updateProfile } from '@/lib/actions/profile'
-import InstagramConnect from '@/components/features/user/InstagramConnect'
 import { ROUTES } from '@/lib/constants/routes'
 
 export const metadata: Metadata = { title: 'Profile' }
 
 type ProfilePageProps = {
-  searchParams?: Promise<{ instagram?: string; profile?: string; message?: string }>
+  searchParams?: Promise<{ profile?: string; message?: string }>
 }
 
 async function saveProfile(formData: FormData) {
@@ -25,13 +24,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
 
   if (!user) return null
 
-  const { data: profile } = await supabase
-    .from('users')
-    .select('instagram_username, profile_link, instagram_ig_user_id, instagram_connected_at')
-    .eq('id', user.id)
-    .single()
-
-  const isConnected = Boolean(profile?.instagram_ig_user_id)
+  const { data: profile } = await supabase.from('users').select('instagram_username').eq('id', user.id).single()
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -40,21 +33,9 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
         <p className="mt-3 text-lg break-all text-muted">{user.email}</p>
       </div>
 
-      {params?.instagram === 'connected' && (
-        <p role="status" className="notice notice-success">
-          Instagram connected. You can earn points and create tasks now.
-        </p>
-      )}
-
-      {params?.instagram === 'error' && (
-        <p role="alert" className="notice notice-error">
-          {params.message || 'Instagram connection failed.'}
-        </p>
-      )}
-
       {params?.profile === 'saved' && (
         <p role="status" className="notice notice-success">
-          Profile saved.
+          Profile saved. You can earn points and create tasks now.
         </p>
       )}
 
@@ -64,17 +45,11 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
         </p>
       )}
 
-      <InstagramConnect
-        connected={isConnected}
-        username={profile?.instagram_username ?? null}
-        connectedAt={profile?.instagram_connected_at ?? null}
-      />
-
       <form action={saveProfile} className="card space-y-6 p-6 sm:p-9">
         <div>
-          <h2 className="display text-xl">Public details</h2>
-          <p className="mt-2 text-muted">
-            {isConnected ? 'Taken from your connected Instagram account.' : 'Fill these in until you connect Instagram.'}
+          <h2 className="display text-xl">Your Instagram</h2>
+          <p className="mt-2 leading-7 text-muted">
+            We only need your username, never your password. Do every task from this account.
           </p>
         </div>
 
@@ -87,36 +62,22 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
             name="instagram_username"
             id="instagram_username"
             defaultValue={profile?.instagram_username ?? ''}
-            readOnly={isConnected}
             autoCapitalize="none"
             autoCorrect="off"
+            spellCheck={false}
             className="field mt-2"
             placeholder="yourname"
+            aria-describedby="instagram_username_hint"
             required
           />
+          <p id="instagram_username_hint" className="mt-2 text-sm text-muted">
+            Any account can earn points. To get likes or followers, it must be a Business or Creator account.
+          </p>
         </div>
 
-        <div>
-          <label htmlFor="profile_link" className="label">
-            Profile link
-          </label>
-          <input
-            type="url"
-            name="profile_link"
-            id="profile_link"
-            defaultValue={profile?.profile_link ?? ''}
-            readOnly={isConnected}
-            className="field mt-2"
-            placeholder="https://www.instagram.com/yourname/"
-            required
-          />
-        </div>
-
-        {!isConnected && (
-          <button type="submit" className="btn btn-primary btn-lg w-full sm:w-auto">
-            Save profile
-          </button>
-        )}
+        <button type="submit" className="btn btn-primary btn-lg w-full sm:w-auto">
+          Save profile
+        </button>
       </form>
     </div>
   )

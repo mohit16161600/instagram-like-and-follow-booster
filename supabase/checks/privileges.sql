@@ -1,4 +1,4 @@
--- Read-only security check. Run in the Supabase SQL editor after migration 004.
+-- Read-only security check. Run in the Supabase SQL editor after migration 006.
 -- Every row must say ok = true.
 SELECT label, actual = expected AS ok
 FROM (VALUES
@@ -9,6 +9,8 @@ FROM (VALUES
   ('users cannot insert actions directly', has_table_privilege('authenticated', 'public.actions', 'INSERT'), false),
   ('users cannot call create_task',        has_function_privilege('authenticated', 'public.create_task(uuid,text,text,text,integer)', 'EXECUTE'), false),
   ('users cannot call complete_task',      has_function_privilege('authenticated', 'public.complete_task(uuid,uuid,integer,text)', 'EXECUTE'), false),
+  ('users cannot call claim_task',         has_function_privilege('authenticated', 'public.claim_task(uuid,uuid)', 'EXECUTE'), false),
+  ('users cannot read counts of a running task', has_any_column_privilege('authenticated', 'public.task_claims', 'SELECT'), false),
   ('logged-out visitors cannot read users', has_any_column_privilege('anon', 'public.users', 'SELECT'), false),
   ('other users'' rows are hidden',        EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND policyname = 'users_select_public'), false),
   ('RLS is on for all three tables',       (SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('public.users'::regclass, 'public.tasks'::regclass, 'public.actions'::regclass)), true),

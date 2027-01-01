@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { CircleAlert, Loader2 } from 'lucide-react'
+import { CircleAlert, Loader2, MailWarning } from 'lucide-react'
 import { sendOTP, verifyOTP } from '@/lib/actions/auth'
 import { OTP_COOLDOWN_SECONDS, POINTS } from '@/lib/constants/app'
 import { ROUTES } from '@/lib/constants/routes'
@@ -93,10 +93,17 @@ export default function AuthOtpForm({ mode }: { mode: AuthMode }) {
         <div>
           <h1 className="display text-4xl sm:text-5xl">Enter your code</h1>
           <p className="mt-4 leading-7 text-muted">
-            We sent it to <strong className="font-semibold break-all text-ink">{email}</strong>. If it is not in your
-            inbox, check your Spam folder.
+            We sent it to <strong className="font-semibold break-all text-ink">{email}</strong>.
           </p>
         </div>
+
+        <p className="notice notice-warning">
+          <MailWarning className="mt-0.5 size-5 shrink-0" aria-hidden />
+          <span>
+            <strong className="font-semibold">Note:</strong> Please check your Spam folder too. The code sometimes lands
+            there.
+          </span>
+        </p>
 
         {errorNotice}
 

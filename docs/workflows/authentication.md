@@ -24,7 +24,7 @@ Both `/login` and `/register` use the same OTP flow (`shouldCreateUser: true`). 
 ## New user provisioning
 
 1. Supabase Auth creates `auth.users` row
-2. Trigger `handle_new_user()` inserts into `public.users` with 50 points
+2. Trigger `handle_new_user()` inserts into `public.users` with 20 points
 3. User lands on dashboard
 
 ## Sign-out

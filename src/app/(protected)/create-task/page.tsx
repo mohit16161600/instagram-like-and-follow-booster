@@ -16,22 +16,18 @@ export default async function CreateTaskPage() {
 
   const { data: profile } = await supabase
     .from('users')
-    .select('points, instagram_username, instagram_ig_user_id, instagram_token_expires_at')
+    .select('points, instagram_username')
     .eq('id', user.id)
     .single()
 
   const points = profile?.points ?? 0
-  const expiresAt = profile?.instagram_token_expires_at
-  const isExpired = Boolean(expiresAt && new Date(expiresAt) <= new Date())
 
   // Say what is missing up front; createTask checks all of this again on the server.
-  const blocker = !profile?.instagram_ig_user_id
-    ? { text: 'Connect your Instagram account before you create a task.', href: ROUTES.PROFILE, action: 'Connect Instagram' }
-    : isExpired
-      ? { text: 'Your Instagram connection has expired. Connect it again to create a task.', href: ROUTES.PROFILE, action: 'Reconnect' }
-      : points < POINTS.TASK_CREATE_COST
-        ? { text: `You need ${POINTS.TASK_CREATE_COST} points and have ${points}.`, href: ROUTES.TASKS_FEED, action: 'Earn points' }
-        : null
+  const blocker = !profile?.instagram_username
+    ? { text: 'Add your Instagram username before you create a task.', href: ROUTES.PROFILE, action: 'Add username' }
+    : points < POINTS.TASK_CREATE_COST
+      ? { text: `You need ${POINTS.TASK_CREATE_COST} points and have ${points}.`, href: ROUTES.TASKS_FEED, action: 'Earn points' }
+      : null
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">

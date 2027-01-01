@@ -106,13 +106,13 @@ export default function LikeForLikeGuide() {
         whether you liked anything. We do it this way:
       </p>
       <ol>
-        <li>You get one post and a one-time code.</li>
-        <li>You like the post on Instagram and comment the code under it.</li>
-        <li>We look for that code from your account. If it is there, you get the point. If not, you get nothing.</li>
+        <li>You get one post, and nobody else gets it at the same time.</li>
+        <li>We read its like count. Then you like the post on Instagram.</li>
+        <li>We read the count again. If it went up, you get the point. If not, you get nothing.</li>
       </ol>
       <p>
-        This is not perfect. The code proves you were on the post with your own account, not that you tapped the heart. No
-        app can see that. The owner of the post can delete the comment once the check is done.
+        This is not perfect. If someone outside the exchange likes the post in the same few minutes, the count goes up
+        too, and we cannot tell the two apart. No app can see who tapped the heart.
       </p>
 
       <h2>Before you use any exchange</h2>

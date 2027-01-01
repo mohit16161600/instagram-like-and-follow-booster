@@ -12,7 +12,7 @@ export const GUIDES = [
     description:
       "What like for like means, what Instagram's rules say, what can happen to your account, and when it helps. From people who run a like exchange.",
     published: '2026-12-30',
-    updated: '2026-12-30',
+    updated: '2027-01-01',
     lang: 'en',
   },
   {
@@ -66,7 +66,7 @@ export const GUIDES = [
     description:
       'Pick Creator or Business, switch in a minute, link the right Facebook Page, and fix the reasons an account or Page does not show up.',
     published: '2026-12-30',
-    updated: '2026-12-30',
+    updated: '2027-01-01',
     lang: 'en',
   },
   {

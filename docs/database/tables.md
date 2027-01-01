@@ -18,14 +18,14 @@ auth.users (Supabase Auth)
 | `email` | TEXT | Display and admin management |
 | `instagram_username` | TEXT | Shown on task cards |
 | `profile_link` | TEXT | User's Instagram profile URL |
-| `points` | INTEGER | Spendable balance (default 50) |
+| `points` | INTEGER | Spendable balance (default 20) |
 | `role` | TEXT | `user` or `admin` |
 | `banned` | BOOLEAN | Blocks task creation when true |
 | `created_at` | TIMESTAMPTZ | Account creation |
 
 **Used by:** Dashboard, profile, task feed, admin console, all server actions touching balances.
 
-**Trigger:** `handle_new_user()` inserts a row with 50 points on auth signup.
+**Trigger:** `handle_new_user()` inserts a row with 20 points (the column default) on auth signup.
 
 ## `tasks`
 
@@ -52,10 +52,22 @@ auth.users (Supabase Auth)
 | `completed_by_user` | UUID FK → users | Who completed it |
 | `points_earned` | INTEGER | 0 (rejected), 1, or 2 |
 | `status` | TEXT | `approved` or `rejected` |
-| `verification_input` | TEXT | Username or URL submitted |
-| `review_notes` | TEXT | Error message on rejection |
+| `verification_input` | TEXT | Count before and after, when approved |
+| `review_notes` | TEXT | Why it was approved or rejected |
 | `created_at` | TIMESTAMPTZ | When attempt was recorded |
 
 **Unique constraint:** `(task_id, completed_by_user)` — one attempt per user per task.
 
 **Used by:** Task completion flow, dashboard completed count, admin analytics.
+
+## `task_claims`
+
+Who is doing a task right now. Server only: browser roles cannot read it.
+
+| Column | Type | Purpose |
+|--------|------|---------|
+| `user_id` | UUID PK → users | One claim per member |
+| `task_id` | UUID FK → tasks | The task they started |
+| `instagram_link` | TEXT UNIQUE | One member per post or profile |
+| `baseline` | INTEGER | Like or follower count before they acted |
+| `expires_at` | TIMESTAMPTZ | Five minutes after Start |

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets users set their Instagram username and profile link so task cards display accurate creator info.
+Lets users set their Instagram username. It names them on task cards, and their posts are looked up under it.
 
 ## Files
 
@@ -14,7 +14,8 @@ Lets users set their Instagram username and profile link so task cards display a
 ## Validation
 
 - Username: `[a-zA-Z0-9._]{1,30}` (Instagram rules)
-- Profile link: valid URL
+- Saved in lower case, without `@`; the profile link is built from it
+- Cannot be changed while the user has active tasks
 
 ## Database
 
@@ -22,4 +23,4 @@ Updates `users.instagram_username` and `users.profile_link`.
 
 ## Cache invalidation
 
-Revalidates `/profile` and `/dashboard` after save.
+Revalidates `/profile`, `/dashboard`, `/tasks-feed` and `/create-task` after save.

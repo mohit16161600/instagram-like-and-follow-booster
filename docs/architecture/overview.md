@@ -43,7 +43,7 @@ The anon key can only read: users see their own row, admins see all, and nobody 
 
 | Rule | Value |
 |------|-------|
-| Starting balance | 50 points (on signup trigger) |
+| Starting balance | 20 points (on signup trigger) |
 | Task creation cost | 20 points |
 | Follow reward | 2 points |
 | Like reward | 1 point |

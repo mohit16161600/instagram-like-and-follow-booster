@@ -13,8 +13,8 @@ export default function ProfessionalAccountGuide() {
           In the Instagram app, go to Settings and activity, then Account type and tools, then Switch to professional
           account.
         </strong>{' '}
-        It is free and takes about a minute. If an app needs your account linked to a Facebook Page, as ours does, the
-        second half of this guide covers that.
+        It is free and takes about a minute. Some apps also need your account linked to a Facebook Page. Ours does not, but
+        the second half of this guide covers it.
       </p>
 
       <h2>Before you switch</h2>
@@ -87,7 +87,7 @@ export default function ProfessionalAccountGuide() {
         <a href="https://help.instagram.com/502981923235522">Instagram&apos;s help page</a> has the current ones.
       </p>
 
-      <h2>Link your Facebook Page</h2>
+      <h2>Link a Facebook Page, if an app asks for it</h2>
       <p>
         You need a Facebook <strong>Page</strong>, not only a Facebook profile, and you need full control of it. If you do
         not have one, you can create it during these steps.
@@ -129,11 +129,10 @@ export default function ProfessionalAccountGuide() {
         </li>
       </ul>
 
-      <h2>Then connect it here</h2>
+      <h2>Then use it here</h2>
       <p>
-        Open your <Link href={ROUTES.PROFILE}>InstaExchange profile</Link> and press <strong>Connect Instagram</strong>. You
-        log in on Facebook&apos;s own page, so we never see your password. What we can read, and how to remove it again,
-        is on the <Link href={ROUTES.PRIVACY}>privacy page</Link>.
+        Type your username in your <Link href={ROUTES.PROFILE}>InstaExchange profile</Link>. There is nothing to connect and
+        we never ask for your password. What we read is on the <Link href={ROUTES.PRIVACY}>privacy page</Link>.
       </p>
     </GuideArticle>
   )

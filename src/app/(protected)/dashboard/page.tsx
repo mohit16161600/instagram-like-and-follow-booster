@@ -7,6 +7,7 @@ import { createClient, getSessionUser } from '@/lib/supabase/server'
 import { POINTS } from '@/lib/constants/app'
 import { ROUTES } from '@/lib/constants/routes'
 import { dayKey, formatDate, lastDays } from '@/lib/format'
+import { fetchNextTask } from '@/lib/tasks/queue'
 
 export const metadata: Metadata = { title: 'Dashboard' }
 
@@ -33,8 +34,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     { data: tasks },
     { data: earned },
     { data: weekActions },
+    { data: nextTask },
   ] = await Promise.all([
-    supabase.from('users').select('points, instagram_username, instagram_ig_user_id').eq('id', user.id).single(),
+    supabase.from('users').select('points, instagram_username').eq('id', user.id).single(),
     supabase.from('tasks').select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('status', 'active'),
     supabase
       .from('actions')
@@ -60,6 +62,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       .eq('completed_by_user', user.id)
       .eq('status', 'approved')
       .gte('created_at', `${chartDays[0].key}T00:00:00+05:30`),
+    fetchNextTask(supabase),
   ])
 
   // Both lists are newest-first and limited, so the merged top entries are exact.
@@ -110,12 +113,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </div>
       )}
 
-      {profile && !profile.instagram_ig_user_id && (
+      {profile && !profile.instagram_username && (
         <div className="notice notice-warning flex-wrap items-center">
           <CircleAlert className="size-5 shrink-0" aria-hidden />
-          <p className="min-w-60 flex-1">Connect your Instagram account to earn points and create tasks.</p>
+          <p className="min-w-60 flex-1">Add your Instagram username to earn points and create tasks.</p>
           <Link href={ROUTES.PROFILE} className="btn btn-secondary">
-            Connect Instagram
+            Add username
           </Link>
         </div>
       )}
@@ -130,6 +133,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               {affordable > 0
                 ? `Enough for ${affordable} ${affordable === 1 ? 'task' : 'tasks'} of your own.`
                 : `${POINTS.TASK_CREATE_COST - points} more points for your next task.`}
+              {nextTask &&
+                ` ${nextTask.queue_count} ${nextTask.queue_count === 1 ? 'task is' : 'tasks are'} waiting for you.`}
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href={ROUTES.TASKS_FEED} className="btn btn-night btn-lg max-sm:w-full">

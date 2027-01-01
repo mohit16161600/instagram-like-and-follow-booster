@@ -7,7 +7,8 @@ export const SITE_URL = 'https://insta.mohitkoli.in'
 export const CONTACT_URL = 'https://mohitkoli.in/#contact'
 
 export const POINTS = {
-  STARTING_BALANCE: 50,
+  /** Display only. The database gives the points: see supabase/migrations/005_starting_points_20.sql. */
+  STARTING_BALANCE: 20,
   TASK_CREATE_COST: 20,
   REWARD_FOLLOW: 2,
   REWARD_LIKE: 1,
@@ -27,8 +28,6 @@ export const USER_ROLES = ['user', 'admin'] as const
 export type UserRole = (typeof USER_ROLES)[number]
 
 export const OTP_COOLDOWN_SECONDS = 60
-export const INSTAGRAM_FETCH_TIMEOUT_MS = 8_000
-export const VERIFICATION_INPUT_MAX_LENGTH = 500
 export const ADMIN_USER_LIST_LIMIT = 100
 
 /** Paths that should be revalidated after mutating tasks or points. */

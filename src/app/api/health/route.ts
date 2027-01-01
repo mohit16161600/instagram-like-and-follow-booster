@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { isInstagramApiConfigured } from '@/lib/instagram/config'
+import { isInstagramApiConfigured } from '@/lib/instagram/counts'
 import { getSystemHealth } from '@/lib/system/health'
 
 export async function GET() {

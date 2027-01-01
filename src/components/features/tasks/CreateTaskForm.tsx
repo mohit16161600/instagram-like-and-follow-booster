@@ -77,7 +77,7 @@ export default function CreateTaskForm({ username, points, disabled }: CreateTas
         </div>
       </fieldset>
 
-      {/* Follow tasks always point at the connected profile; the server enforces it too. */}
+      {/* Follow tasks always point at the saved username; the server builds that link itself. */}
       <div>
         <label htmlFor="instagram_link" className="text-xl font-bold">
           {taskType === 'follow' ? 'Your profile' : 'Link to your post or reel'}
@@ -88,7 +88,7 @@ export default function CreateTaskForm({ username, points, disabled }: CreateTas
           name="instagram_link"
           id="instagram_link"
           required
-          readOnly={taskType === 'follow' && Boolean(username)}
+          readOnly={taskType === 'follow'}
           defaultValue={taskType === 'follow' && username ? `https://www.instagram.com/${username}/` : ''}
           placeholder={
             taskType === 'follow' ? 'https://www.instagram.com/yourname/' : 'https://www.instagram.com/p/...'
@@ -97,8 +97,8 @@ export default function CreateTaskForm({ username, points, disabled }: CreateTas
         />
         <p className="mt-2 text-sm text-muted">
           {taskType === 'follow'
-            ? 'Followers always go to your own connected account.'
-            : 'It must be a post from your connected Instagram account.'}
+            ? 'This comes from your profile. It must be a Business or Creator account.'
+            : `It must be a recent post by ${username ? `@${username}` : 'you'}, on a Business or Creator account, with the like count visible.`}
         </p>
       </div>
 

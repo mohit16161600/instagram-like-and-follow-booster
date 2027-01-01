@@ -1,4 +1,4 @@
-import { isInstagramApiConfigured } from '@/lib/instagram/config'
+import { isInstagramApiConfigured } from '@/lib/instagram/counts'
 import { createServiceClient } from '@/lib/supabase/server'
 
 export type HealthCheck = {
@@ -16,7 +16,7 @@ export type SystemHealth = {
 export async function getSystemHealth(): Promise<SystemHealth> {
   const instagramApi: HealthCheck = isInstagramApiConfigured()
     ? { ok: true, message: 'Configured' }
-    : { ok: false, message: 'Not configured' }
+    : { ok: false, message: 'INSTAGRAM_ACCESS_TOKEN or INSTAGRAM_ACCOUNT_ID is missing' }
 
   let supabase: HealthCheck = { ok: false, message: 'Not checked' }
   let schema: HealthCheck = { ok: false, message: 'Not checked' }
@@ -31,19 +31,12 @@ export async function getSystemHealth(): Promise<SystemHealth> {
       supabase = { ok: true, message: 'Database reachable (users table)' }
     }
 
-    const { error: schemaError } = await client
-      .from('users')
-      .select('instagram_ig_user_id, instagram_access_token')
-      .limit(1)
+    // The newest table, so this fails until every migration has run.
+    const { error: schemaError } = await client.from('task_claims').select('user_id').limit(1)
 
-    if (schemaError) {
-      schema = {
-        ok: false,
-        message: `Schema check failed: ${schemaError.message}`,
-      }
-    } else {
-      schema = { ok: true, message: 'Instagram OAuth columns present' }
-    }
+    schema = schemaError
+      ? { ok: false, message: `Run migration 006_count_verification.sql: ${schemaError.message}` }
+      : { ok: true, message: 'All migrations applied' }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     supabase = { ok: false, message }

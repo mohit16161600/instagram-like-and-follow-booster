@@ -1,138 +1,63 @@
 'use client'
 
 import { useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { Check, CircleAlert, Copy, Heart, Loader2, UserPlus } from 'lucide-react'
+import { Check, Heart, Loader2, UserPlus } from 'lucide-react'
 import ExchangeLoop from '@/components/layout/ExchangeLoop'
 import { beginTaskVerification, skipTask, verifyTaskCompletion } from '@/lib/actions/tasks'
 import { POINTS } from '@/lib/constants/app'
-import { ROUTES } from '@/lib/constants/routes'
-import type { TaskCardProps } from '@/types/tasks'
+import type { QueueTask, TaskResult } from '@/lib/tasks/queue'
 
-export default function TaskCard({ task }: TaskCardProps) {
-  const router = useRouter()
-  const [feedback, setFeedback] = useState('')
-  const [isOpeningTask, setIsOpeningTask] = useState(false)
-  const [isVerifying, setIsVerifying] = useState(false)
-  const [isSkipping, setIsSkipping] = useState(false)
-  const [sessionToken, setSessionToken] = useState('')
-  const [verificationCode, setVerificationCode] = useState('')
-  const [stepStarted, setStepStarted] = useState(false)
+export type TaskMessage = { kind: 'success' | 'error'; text: string }
+
+type TaskCardProps = {
+  task: QueueTask
+  username: string | null
+  onMessage: (message: TaskMessage | null) => void
+}
+
+export default function TaskCard({ task, username, onMessage }: TaskCardProps) {
+  const [busy, setBusy] = useState<'start' | 'verify' | 'skip' | null>(null)
+  const [hasStarted, setHasStarted] = useState(false)
   const [hasOpened, setHasOpened] = useState(false)
-  const [copied, setCopied] = useState(false)
 
-  const reward = task.task_type === 'follow' ? POINTS.REWARD_FOLLOW : POINTS.REWARD_LIKE
   const isFollow = task.task_type === 'follow'
+  const reward = isFollow ? POINTS.REWARD_FOLLOW : POINTS.REWARD_LIKE
   const Icon = isFollow ? UserPlus : Heart
-  const owner = task.instagram_username ? `@${task.instagram_username}` : 'this creator'
-  const isBusy = isOpeningTask || isVerifying || isSkipping
+  const owner = `@${task.instagram_username}`
 
-  async function handleStartTask() {
-    if (isBusy) return
-
-    setIsOpeningTask(true)
-    setFeedback('')
+  /** When an action takes the task out of the queue, its response already brings the next one. */
+  async function run(name: typeof busy, action: () => Promise<TaskResult>) {
+    setBusy(name)
+    onMessage(null)
 
     try {
-      const session = await beginTaskVerification(task.id)
-
-      if (session?.unavailable) {
-        setFeedback('This task is no longer available.')
-        router.refresh()
-        return
-      }
-
-      if (session?.requiresInstagram) {
-        setFeedback(session.error ?? 'Connect Instagram in Profile first.')
-        return
-      }
-
-      if (session?.error) {
-        setFeedback(session.error)
-        return
-      }
-
-      setStepStarted(true)
-
-      // Like tasks show the code first; the user opens Instagram once they have it.
-      if (session.taskType === 'like' && session.verificationCode && session.sessionToken) {
-        setVerificationCode(session.verificationCode)
-        setSessionToken(session.sessionToken)
-        return
-      }
-
-      window.open(task.instagram_link, '_blank', 'noopener,noreferrer')
-      setHasOpened(true)
+      const result = await action()
+      if (result.error) onMessage({ kind: 'error', text: result.error })
+      return result
+    } catch {
+      onMessage({ kind: 'error', text: 'No connection. Check your internet and try again.' })
+      return null
     } finally {
-      setIsOpeningTask(false)
+      setBusy(null)
     }
+  }
+
+  async function handleStart() {
+    const result = await run('start', () => beginTaskVerification(task.id))
+    if (result?.success) setHasStarted(true)
   }
 
   async function handleVerify() {
-    if (!hasOpened) {
-      setFeedback('Open Instagram and finish the task first.')
-      return
-    }
+    const result = await run('verify', () => verifyTaskCompletion(task.id))
 
-    setIsVerifying(true)
-    setFeedback('')
-
-    try {
-      const result = await verifyTaskCompletion(task.id, sessionToken)
-
-      if (result?.requiresInstagram) {
-        setFeedback(result.error ?? 'Connect Instagram in Profile.')
-        return
-      }
-
-      if (result?.unavailable) {
-        setFeedback('This task is no longer available.')
-        router.refresh()
-        return
-      }
-
-      // The next task replaces this card, so the page shows the outcome.
-      if (result?.locked) {
-        router.replace(`${ROUTES.TASKS_FEED}?result=locked`)
-        return
-      }
-
-      if (result?.error) {
-        setFeedback(result.error)
-        return
-      }
-
-      router.replace(`${ROUTES.TASKS_FEED}?result=earned`)
-    } finally {
-      setIsVerifying(false)
-    }
-  }
-
-  async function handleSkip() {
-    if (isBusy) return
-
-    setIsSkipping(true)
-    setFeedback('')
-
-    try {
-      const result = await skipTask(task.id)
-      if (result.error) {
-        setFeedback(result.error)
-        return
-      }
-      router.replace(ROUTES.TASKS_FEED)
-    } finally {
-      setIsSkipping(false)
-    }
-  }
-
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(verificationCode)
-      setCopied(true)
-    } catch {
-      setFeedback('Could not copy the code. Please type it by hand.')
+    if (result?.restart) {
+      setHasStarted(false)
+      setHasOpened(false)
+    } else if (result?.reward) {
+      onMessage({
+        kind: 'success',
+        text: `Confirmed. +${result.reward} ${result.reward === 1 ? 'point' : 'points'} added.`,
+      })
     }
   }
 
@@ -163,27 +88,20 @@ export default function TaskCard({ task }: TaskCardProps) {
           <StepMark number={1} isDone={hasOpened} />
           <div className="min-w-0 flex-1 pt-1.5">
             <h3 className="text-xl font-bold wrap-anywhere">
-              {isFollow ? `Follow ${owner} on Instagram` : 'Like the post and comment your code'}
+              {isFollow ? `Follow ${owner} on Instagram` : 'Like the post on Instagram'}
             </h3>
-            <p className="mt-2 leading-7 text-muted">
-              {isFollow
-                ? 'Use the Instagram account you connected here.'
-                : 'Instagram does not show us who liked a post, so the comment is how we check it.'}
+            <p className="mt-2 leading-7 wrap-anywhere text-muted">
+              {username && (
+                <>
+                  Use <strong className="font-semibold text-ink">@{username}</strong>.{' '}
+                </>
+              )}
+              You have 5 minutes after you press Start. {isFollow ? 'Already follow them' : 'Already liked it'}? Skip this
+              one, because the count will not go up.
             </p>
 
-            {verificationCode && (
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-dashed border-gold bg-canvas p-3 pl-5">
-                <p className="font-mono text-2xl font-bold tracking-wider text-gold">{verificationCode}</p>
-                <button type="button" onClick={handleCopy} className="btn btn-secondary">
-                  <Copy className="size-4" aria-hidden />
-                  {copied ? 'Copied' : 'Copy code'}
-                </button>
-              </div>
-            )}
-
-            {/* Starting again would replace the code, so afterwards this is a plain link. Verify stays off
-                until Instagram was opened, because there is only one try. */}
-            {stepStarted ? (
+            {/* A real link, not window.open: phones only hand links to the Instagram app, and browsers block late popups. */}
+            {hasStarted ? (
               <a
                 href={task.instagram_link}
                 target="_blank"
@@ -196,12 +114,12 @@ export default function TaskCard({ task }: TaskCardProps) {
             ) : (
               <button
                 type="button"
-                onClick={handleStartTask}
-                disabled={isBusy}
+                onClick={handleStart}
+                disabled={busy !== null}
                 className="btn btn-primary btn-lg mt-5 max-sm:w-full"
               >
-                {isOpeningTask && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                {isFollow ? 'Open Instagram' : 'Get my code'}
+                {busy === 'start' && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                {busy === 'start' ? 'Getting ready' : 'Start'}
               </button>
             )}
           </div>
@@ -212,41 +130,28 @@ export default function TaskCard({ task }: TaskCardProps) {
           <div className="min-w-0 flex-1 pt-1.5">
             <h3 className="text-xl font-bold">Come back and verify</h3>
             <p className="mt-2 leading-7 text-muted">
-              You get one try. If we do not find your {isFollow ? 'follow' : 'comment'}, the task is locked.
+              We compare the {isFollow ? 'follower' : 'like'} count with the one before you started. If it did not go up,
+              you get no points and the next task.
             </p>
-
-            {feedback && (
-              <div role="alert" className="notice notice-error mt-5">
-                <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden />
-                <div>
-                  {feedback}
-                  {(feedback.includes('Connect') || feedback.includes('Profile')) && (
-                    <Link href={ROUTES.PROFILE} className="mt-1 block font-bold underline underline-offset-4">
-                      Open profile
-                    </Link>
-                  )}
-                </div>
-              </div>
-            )}
 
             <div className="mt-5 flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
                 onClick={handleVerify}
-                disabled={!hasOpened || isBusy}
+                disabled={!hasOpened || busy !== null}
                 className={`btn btn-lg ${hasOpened ? 'btn-primary' : 'btn-secondary'}`}
               >
-                {isVerifying && <Loader2 className="size-4 animate-spin" aria-hidden />}
-                {isVerifying ? 'Checking Instagram' : 'Verify'}
+                {busy === 'verify' && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                {busy === 'verify' ? 'Checking Instagram' : 'Verify'}
               </button>
               <button
                 type="button"
-                onClick={handleSkip}
-                disabled={isBusy}
+                onClick={() => run('skip', () => skipTask(task.id))}
+                disabled={busy !== null}
                 title="No points, and this task will not come back"
                 className="btn btn-ghost btn-lg"
               >
-                {isSkipping && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                {busy === 'skip' && <Loader2 className="size-4 animate-spin" aria-hidden />}
                 Skip for good
               </button>
             </div>

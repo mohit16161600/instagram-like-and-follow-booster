@@ -20,15 +20,15 @@ All server actions live in `src/lib/actions/`. They are invoked from client comp
 | Action | Input | Output | Auth |
 |--------|-------|--------|------|
 | `createTask` | `task_type`, `instagram_link` | `{ success }` or `{ error }` | Required |
-| `beginTaskVerification` | `taskId` | `{ success, instructions }`, `{ unavailable }` or `{ error }` | Required |
-| `verifyTaskCompletion` | `taskId`, `sessionToken` (like tasks) | `{ success, reward }`, `{ locked, error }`, `{ unavailable }` or `{ error }` | Required |
+| `beginTaskVerification` | `taskId` | `{ success }` or `{ error }` | Required |
+| `verifyTaskCompletion` | `taskId` | `{ success, reward }`, `{ restart, error }` or `{ error }` | Required |
 | `skipTask` | `taskId` | `{ success }` or `{ error }` | Required |
 
 ## Profile (`lib/actions/profile.ts`)
 
 | Action | Input | Output | Auth |
 |--------|-------|--------|------|
-| `updateProfile` | `instagram_username`, `profile_link` | `{ success }` or `{ error }` | Required |
+| `updateProfile` | `instagram_username` | `{ success }` or `{ error }` | Required |
 
 ## Admin (`lib/actions/admin.ts`)
 
